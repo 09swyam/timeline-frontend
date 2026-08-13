@@ -1,0 +1,144 @@
+import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { useDispatch } from "react-redux";
+import { removeUser } from "../utils/userSlice";
+
+const Header = () => {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const handleLogout = async () => {
+    try{
+      await axios.post(
+        `${import.meta.env.VITE_API_URL}/logout`,
+        {
+        },
+        { withCredentials: true },
+      );
+      dispatch(removeUser());
+      navigate('/');
+    }catch(err){
+      console.log(err.response);
+    }
+  }
+
+  const closeDrawer = () => {
+    document.getElementById("my-drawer").checked = false;
+  };
+
+  return (
+    <div className="navbar bg-base-100 shadow-md h-16 md:h-20 px-3 md:px-6">
+      {/* Drawer */}
+      <div className="flex-none">
+        <div className="drawer">
+          <input id="my-drawer" type="checkbox" className="drawer-toggle" />
+
+          <div className="drawer-content">
+            <label
+              htmlFor="my-drawer"
+              className="btn btn-circle btn-ghost drawer-button"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 md:h-6 md:w-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
+              </svg>
+            </label>
+          </div>
+
+          <div className="drawer-side z-50">
+            <label htmlFor="my-drawer" className="drawer-overlay"></label>
+
+            <ul className="menu bg-base-100 min-h-full w-64 md:w-72 p-4 border-r border-base-300 shadow-xl">
+              <li>
+                <Link
+                  to="/dashboard"
+                  onClick={closeDrawer}
+                  className="justify-between"
+                >
+                  Dashboard
+                </Link>
+              </li>
+
+              <li>
+                <Link to="/orders" onClick={closeDrawer}>
+                  Orders
+                </Link>
+              </li>
+
+              <li>
+                <Link to="/karigar" onClick={closeDrawer}>
+                  Karigars
+                </Link>
+              </li>
+              <li>
+                <Link to="/inventory" onClick={closeDrawer}>
+                  Inventory
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Logo */}
+      <div className="flex-1 flex justify-center">
+        <h1
+          className="cursor-pointer text-xl md:text-3xl font-bold tracking-wide text-center"
+          onClick={() => navigate("/dashboard")}
+        >
+          Nyamah Dashboard
+        </h1>
+      </div>
+
+      {/* Avatar */}
+      <div className="flex-none">
+        <div className="dropdown dropdown-end">
+          <div
+            tabIndex={0}
+            role="button"
+            className="btn btn-ghost btn-circle avatar"
+          >
+            <div className="w-10 md:w-12 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+              <img
+                src="https://img.daisyui.com/images/stock/photo-1534528741775-53994a69daeb.webp"
+                alt="Profile"
+              />
+            </div>
+          </div>
+
+          <ul
+            tabIndex={0}
+            className="menu menu-sm dropdown-content mt-3 w-52 rounded-box bg-base-100 p-2 shadow-xl border border-base-300 z-[999]"
+          >
+            <li>
+              <Link to="/profile">
+                PROFILE
+              </Link>
+            </li>
+            <li>
+              <Link to="/password">
+                CHANGE PASSWORD
+              </Link>
+            </li>
+            <li>
+              <a onClick={handleLogout}>LOGOUT</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Header;
