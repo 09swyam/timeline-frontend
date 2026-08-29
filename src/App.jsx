@@ -16,6 +16,11 @@ import Invoice from "./components/Invoice";
 import Inventory from "./components/Inventory";
 import AddInventory from "./components/AddInventory";
 import InventoryProfile from "./components/InventoryProfile";
+import InventoryDisplay from "./components/InventoryDisplay";
+import AddMisslaneousOrder from "./components/AddMisslaneousOrder";
+import MisslaneousInvoice from "./components/MisslaneousInvoice";
+import LabourBill from "./components/LabourBill";
+import MaterialIssueChallan from "./components/MaterialIssueChallan";
 
 function App() {
   return (
@@ -28,15 +33,34 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/password" element={<ChangePassword />} />
             <Route path="/karigar" element={<Karigar />} />
-            <Route path='/karigar/:karigarId' element={<KarigarProfile/>} />
-            <Route path='/karigar/add' element={<AddKarigar/>} />
-            <Route path='/orders' element={<Orders/>} />
-            <Route path='/orders/add' element={<AddOrder/>} />
-            <Route path='/orders/:orderId' element={<OrderProfile/>} />
-            <Route path='/invoice/:orderId' element={<Invoice/>} />
+            <Route path="/karigar/:karigarId" element={<KarigarProfile />} />
+            <Route path="/karigar/add" element={<AddKarigar />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/orders/add" element={<AddOrder />} />
+            <Route path="/orders/:orderId" element={<OrderProfile />} />
+            <Route path="/invoice/:orderId" element={<Invoice />} />
+            <Route
+              path="/invoiceMisslaneous/:orderId"
+              element={<MisslaneousInvoice />}
+            />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/inventory/add" element={<AddInventory />} />
-            <Route path="/inventory/:inventoryId" element={<InventoryProfile />} />
+            <Route
+              path="/inventory/:inventoryId"
+              element={<InventoryProfile />}
+            />
+            <Route path="/inventory-display" element={<InventoryDisplay />} />
+            <Route
+              path="/orders/add/misslaneous"
+              element={<AddMisslaneousOrder />}
+            />
+
+            <Route path="/labourBill/:orderId" element={<LabourBill />} />
+
+            <Route
+              path="/materialIssue/:orderId"
+              element={<MaterialIssueChallan />}
+            />
           </Route>
         </Routes>
       </BrowserRouter>

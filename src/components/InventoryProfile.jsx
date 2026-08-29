@@ -141,6 +141,15 @@ const InventoryProfile = () => {
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
           />
+          <label className="label font-medium mt-3">
+            Date
+          </label>
+
+          <input
+            type="date"
+            className="input input-bordered w-full"
+            onChange={(e) => setQuantity(e.target.value)}
+          />
 
           {/* Message */}
 

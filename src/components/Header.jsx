@@ -86,6 +86,11 @@ const Header = () => {
                   Inventory
                 </Link>
               </li>
+              <li>
+                <Link to="/inventory-display" onClick={closeDrawer}>
+                  Inventory Display
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

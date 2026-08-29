@@ -82,13 +82,20 @@ const Orders = () => {
     <div className="min-h-screen bg-base-200 p-5">
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
         <h1 className="text-3xl font-bold">Order Management</h1>
-
-        <button
-          className="btn btn-primary"
-          onClick={() => navigate("/orders/add")}
-        >
-          + Add Order
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            className="btn btn-primary"
+            onClick={() => navigate("/orders/add")}
+          >
+            + Add Order
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={() => navigate("/orders/add/misslaneous")}
+          >
+            + Add Misslaneous Order
+          </button>
+        </div>
       </div>
 
       {/* Filters */}

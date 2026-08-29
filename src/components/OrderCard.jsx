@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 
 const OrderCard = ({ order }) => {
   const navigate = useNavigate();
@@ -7,6 +8,28 @@ const OrderCard = ({ order }) => {
     order.timeline?.find((stage) => stage.status === "In Progress") ||
     order.timeline?.find((stage) => stage.status === "Pending") ||
     order.timeline?.[order.timeline.length - 1];
+
+  const handleDelete = async () => {
+    try {
+      const res = await axios.delete(
+        `${import.meta.env.VITE_API_URL}/order/${order.orderId}`,
+        {
+          withCredentials: true,
+        },
+      );
+
+      if (res.data.success) {
+        alert("Order deleted successfully");
+
+        // page refresh karke updated orders show karne ke liye
+        window.location.reload();
+      }
+    } catch (error) {
+      console.error("Error deleting order:", error);
+
+      alert(error.response?.data?.message || "Failed to delete order");
+    }
+  };
 
   return (
     <div className="card bg-base-100 border border-base-300 shadow-md hover:shadow-xl transition-all duration-300">
@@ -20,14 +43,10 @@ const OrderCard = ({ order }) => {
 
           <div
             className={`badge ${
-              order.paymentStatus === "Paid"
-                ? "badge-success"
-                : order.paymentStatus === "Partially Paid"
-                  ? "badge-warning"
-                  : "badge-error"
+              order.completed === true ? "badge-success" : "badge-warning"
             }`}
           >
-            {order.paymentStatus}
+            {order.completed === true ? "Completed" : "In Progress"}
           </div>
         </div>
 
@@ -81,17 +100,46 @@ const OrderCard = ({ order }) => {
         </div>
 
         <div className="card-actions justify-end mt-4">
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => navigate(`/invoice/${order.orderId}`)}
-          >
-            Get Invoice
-          </button>
+          {!order.misslaneous && (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => navigate(`/invoice/${order.orderId}`)}
+            >
+              Get Invoice
+            </button>
+          )}
+          {order.misslaneous && (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => navigate(`/invoiceMisslaneous/${order.orderId}`)}
+            >
+              Get Invoice
+            </button>
+          )}
+          {order.completed === true && (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => navigate(`/labourBill/${order.orderId}`)}
+            >
+              Create Labour Bill
+            </button>
+          )}
+          {order.completed === true && (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => navigate(`/materialIssue/${order.orderId}`)}
+            >
+              Material Issue Memo
+            </button>
+          )}
           <button
             className="btn btn-primary btn-sm"
             onClick={() => navigate(`/orders/${order.orderId}`)}
           >
             View
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={handleDelete}>
+            Delete Order
           </button>
         </div>
       </div>

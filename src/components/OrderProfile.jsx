@@ -28,6 +28,9 @@ const OrderProfile = () => {
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [otherMessage, setOtherMessage] = useState("");
   const [timeline, setTimeline] = useState([]);
+  const [description, setDescription] = useState("");
+  const [goldColour, setGoldColour] = useState("");
+  const [gemStoneType, setGemStoneType] = useState("");
 
   const fetchKarigarData = async (karigarId) => {
     try {
@@ -57,9 +60,12 @@ const OrderProfile = () => {
 
   const fetchOrder = async () => {
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/order/${orderId}`, {
-        withCredentials: true,
-      });
+      const res = await axios.get(
+        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
+        {
+          withCredentials: true,
+        },
+      );
       const orderData = res.data.order;
       setOrder(orderData);
       setPhone(orderData.customer?.phone || "");
@@ -75,6 +81,9 @@ const OrderProfile = () => {
       setAdvanceReceived(orderData.advanceReceived || "");
       setPaymentStatus(orderData.paymentStatus || "");
       setAdditionalNotes(orderData.additionalNotes || "");
+      setDescription(orderData.product?.description || "");
+      setGoldColour(orderData.product?.goldColour || "");
+      setGemStoneType(orderData.product?.gemStoneType || "");
       setExpectedDeliveryDate(
         orderData.expectedDeliveryDate
           ? orderData.expectedDeliveryDate.split("T")[0]
@@ -144,6 +153,9 @@ const OrderProfile = () => {
             size,
             goldType,
             diamondType,
+            goldColour,
+            description,
+            gemStoneType,
           },
         },
         {
@@ -157,6 +169,9 @@ const OrderProfile = () => {
       setGoldType(res.data.order.product.goldType);
       setDiamondType(res.data.order.product.diamondType);
       setProductMessage(res.data.message);
+      setDescription(res.data.order.product.description);
+      setGoldColour(res.data.order.product.goldColour);
+      setGemStoneType(res.data.order.product.gemStoneType);
       setTimeout(() => {
         setProductMessage("");
       }, 2500);
@@ -404,6 +419,93 @@ const OrderProfile = () => {
           </legend>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             <div>
+              <label className="label">Product Description</label>
+              <select
+                className="select select-bordered w-full"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              >
+                <option value="">Select</option>
+
+                {/* Diamond */}
+                <option value="CUT & POLISHED DIAMOND">
+                  CUT &amp; POLISHED DIAMOND
+                </option>
+                <option value="CUT & POLISHED LAB GROWN DIAMOND">
+                  CUT &amp; POLISHED LAB GROWN DIAMOND
+                </option>
+                <option value="ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)">
+                  ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)
+                </option>
+                <option value="NON INDUSTRIAL ROUGH DIAMOND">
+                  NON INDUSTRIAL ROUGH DIAMOND
+                </option>
+                <option value="LAB GROWN ROUGH DIAMOND">
+                  LAB GROWN ROUGH DIAMOND
+                </option>
+
+                {/* Silver */}
+                <option value="JEWELLERY WITH FILIGREE WORK">
+                  JEWELLERY WITH FILIGREE WORK
+                </option>
+                <option value="PLAIN SILVER JEWELLERY">
+                  PLAIN SILVER JEWELLERY
+                </option>
+                <option value="SILVER JEWELLERY STUDDED WITH PEARL">
+                  SILVER JEWELLERY STUDDED WITH PEARL
+                </option>
+                <option value="SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND">
+                  SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND
+                </option>
+                <option value="SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
+                  SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND
+                </option>
+                <option value="SILVER JEWELLERY PARTS">
+                  SILVER JEWELLERY PARTS
+                </option>
+
+                {/* Gold */}
+                <option value="PLAIN GOLD JEWELLERY">
+                  PLAIN GOLD JEWELLERY
+                </option>
+                <option value="GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND">
+                  GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND
+                </option>
+                <option value="GOLD JEWELLERY STUDDED WITH PEARLS">
+                  GOLD JEWELLERY STUDDED WITH PEARLS
+                </option>
+                <option value="GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
+                  GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND
+                </option>
+                <option value="GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES">
+                  GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES
+                </option>
+                <option value="OTHERS">OTHERS</option>
+
+                {/* Platinum */}
+                <option value="PLATINUM JEWELLERY PLAIN">
+                  PLATINUM JEWELLERY PLAIN
+                </option>
+                <option value="PLATINUM JEWELLERY STUDDED WITH PEARLS">
+                  PLATINUM JEWELLERY STUDDED WITH PEARLS
+                </option>
+                <option value="PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND">
+                  PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND
+                </option>
+                <option value="PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
+                  PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND
+                </option>
+                <option value="PARTS">PARTS</option>
+                <option value="TANZANITE">TANZANITE</option>
+                <option value="RUBY">RUBY</option>
+                <option value="SAPPHIRE">SAPPHIRE</option>
+                <option value="EMERALDS">EMERALDS</option>
+                <option value="IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)">
+                  IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)
+                </option>
+              </select>
+            </div>
+            <div>
               <label className="label">Product Name</label>
               <input
                 type="text"
@@ -439,6 +541,21 @@ const OrderProfile = () => {
               >
                 <option value="14K">14K</option>
                 <option value="18K">18K</option>
+                <option value="10K">10K</option>
+                <option value="9K">9K</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Gold Colour</label>
+              <select
+                className="select select-bordered w-full"
+                value={goldColour}
+                onChange={(e) => setGoldColour(e.target.value)}
+              >
+                <option value="">Select</option>
+                <option value="Yellow">Yellow</option>
+                <option value="White">White</option>
+                <option value="RoseGold">RoseGold</option>
               </select>
             </div>
             <div>
@@ -448,6 +565,19 @@ const OrderProfile = () => {
                 value={diamondType}
                 onChange={(e) => setDiamondType(e.target.value)}
               >
+                <option value="">Select</option>
+                <option value="Natural">Natural</option>
+                <option value="Lab">Lab</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">GemStone Type</label>
+              <select
+                className="select select-bordered w-full"
+                value={gemStoneType}
+                onChange={(e) => setGemStoneType(e.target.value)}
+              >
+                <option value="">Select</option>
                 <option value="Natural">Natural</option>
                 <option value="Lab">Lab</option>
               </select>
