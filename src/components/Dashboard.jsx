@@ -46,38 +46,38 @@ const Dashboard = () => {
           <div className="stat-title">Offline Orders</div>
           <div className="stat-value">{data.offlineOrders}</div>
         </div>
-        <div className="stat bg-base-100 rounded-xl shadow">
+        {/* <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Shopify Orders</div>
           <div className="stat-value">{data.shopifyOrders}</div>
         </div>
         <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Pending Payments</div>
           <div className="stat-value text-warning">{data.pendingPayments}</div>
-        </div>
-        <div className="stat bg-base-100 rounded-xl shadow">
+        </div> */}
+        {/* <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Completed Payments</div>
           <div className="stat-value text-success">
             {data.completedPayments}
           </div>
-        </div>
+        </div> */}
         <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Revenue</div>
           <div className="stat-value">
-            ₹{data.totalRevenue.toLocaleString()}
+            ₹{(data.totalRevenue * 1.03).toLocaleString()}
           </div>
         </div>
-        <div className="stat bg-base-100 rounded-xl shadow">
+        {/* <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Advance Received</div>
           <div className="stat-value">
             ₹{data.advanceReceived.toLocaleString()}
           </div>
-        </div>
-        <div className="stat bg-base-100 rounded-xl shadow">
+        </div> */}
+        {/* <div className="stat bg-base-100 rounded-xl shadow">
           <div className="stat-title">Amount Pending</div>
           <div className="stat-value">
             ₹{(data.totalRevenue-data.advanceReceived).toLocaleString()}
           </div>
-        </div>
+        </div> */}
       </div>
 
       {/* Recent Orders */}
