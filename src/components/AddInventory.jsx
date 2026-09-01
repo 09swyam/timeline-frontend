@@ -7,7 +7,6 @@ const AddInventory = () => {
 
   const [itemName, setItemName] = useState("");
   const [unit, setUnit] = useState("");
-  const [quantity, setQuantity] = useState("");
   const [message, setMessage] = useState("");
 
   const handleAddInventory = async () => {
@@ -17,7 +16,6 @@ const AddInventory = () => {
         {
           itemName,
           unit,
-          quantity,
         },
         {
           withCredentials: true,
@@ -65,18 +63,6 @@ const AddInventory = () => {
           placeholder="Enter Unit"
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
-        />
-
-        <label className="label font-medium mt-3">
-          Quantity
-        </label>
-
-        <input
-          type="number"
-          className="input input-bordered w-full"
-          placeholder="Enter Quantity"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
         />
 
         {message && (

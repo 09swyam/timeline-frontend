@@ -379,7 +379,7 @@ const LabourBill = () => {
                 Total
               </td>
               <td className="border border-black text-right px-2 py-1">
-                {labourTotal.toFixed(2)}
+                {labourTotal.toFixed(0)}
               </td>
               <td className="border border-black px-2 py-1"></td>
             </tr>

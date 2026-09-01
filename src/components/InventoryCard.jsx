@@ -2,60 +2,59 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const InventoryCard = ({ inventoryItem }) => {
+const InventoryCard = ({ inventoryItem, onDelete }) => {
   const navigate = useNavigate();
 
-  const [quantity, setQuantity] = useState(inventoryItem.quantity);
-  const [actionQuantity, setActionQuantity] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const handleAction = async (action) => {
-    const amount = Number(actionQuantity);
+  // Calculate total quantity from purchase details
+  const totalQuantity =
+    inventoryItem.purchaseDetails?.reduce(
+      (total, purchase) =>
+        total + Number(purchase.quantity || 0),
+      0
+    ) || 0;
 
-    // Validate quantity
-    if (!amount || amount <= 0) {
-      alert("Please enter a valid quantity");
-      return;
-    }
+  // ==================== DELETE INVENTORY ====================
 
-    // Prevent deducting more than available
-    if (action === "Deduct" && amount > quantity) {
-      alert("Insufficient inventory quantity");
+  const handleDelete = async () => {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to delete "${inventoryItem.itemName}"?`
+    );
+
+    if (!confirmDelete) {
       return;
     }
 
     try {
-      setLoading(true);
+      setDeleteLoading(true);
 
-      const response = await axios.patch(
-        `${import.meta.env.VITE_API_URL}/inventory/${action}/${inventoryItem._id}`,
-        {
-          quantity: amount,
-        },
+      const res = await axios.delete(
+        `${import.meta.env.VITE_API_URL}/inventory/${inventoryItem._id}`,
         {
           withCredentials: true,
         }
       );
 
-      console.log("Inventory response:", response.data);
+      alert(
+        res.data.message ||
+          "Inventory item deleted successfully"
+      );
 
-      // Update quantity on UI
-      setQuantity(response.data.inventory.quantity);
-
-      // Clear input
-      setActionQuantity("");
-
-    } catch (error) {
-      console.error("Inventory update error:", error);
+      // Tell parent to remove deleted card
+      if (onDelete) {
+        onDelete(inventoryItem._id);
+      }
+    } catch (err) {
+      console.error("Delete inventory error:", err);
 
       alert(
-        error.response?.data?.message ||
-        error.response?.data?.Error ||
-        error.message ||
-        "Failed to update inventory"
+        err.response?.data?.error ||
+          err.response?.data?.Error ||
+          "Failed to delete inventory item"
       );
     } finally {
-      setLoading(false);
+      setDeleteLoading(false);
     }
   };
 
@@ -76,59 +75,42 @@ const InventoryCard = ({ inventoryItem }) => {
 
         <div className="divider my-2"></div>
 
-        {/* Current Quantity */}
+        {/* Total Quantity */}
         <p className="text-lg">
           <span className="font-semibold">
-            Quantity:
+            Total Quantity:
           </span>{" "}
+
           <span className="font-bold">
-            {quantity}
+            {totalQuantity.toFixed(3)}
           </span>{" "}
+
           {inventoryItem.unit}
         </p>
 
-        {/* Quantity Input */}
-        <input
-          type="number"
-          min="1"
-          value={actionQuantity}
-          onChange={(e) => setActionQuantity(e.target.value)}
-          placeholder={`Enter quantity in ${inventoryItem.unit}`}
-          className="input input-bordered w-full mt-2"
-          disabled={loading}
-        />
+        {/* Buttons */}
+        <div className="card-actions justify-end mt-3">
 
-        {/* Add / Deduct */}
-        <div className="flex gap-2 mt-3">
-
-          <button
-            className="btn btn-success flex-1"
-            onClick={() => handleAction("Add")}
-            disabled={loading}
-          >
-            {loading ? "Updating..." : "Add"}
-          </button>
-
-          <button
-            className="btn btn-error flex-1"
-            onClick={() => handleAction("Deduct")}
-            disabled={loading}
-          >
-            {loading ? "Updating..." : "Deduct"}
-          </button>
-
-        </div>
-
-        {/* View */}
-        <div className="card-actions justify-end mt-2">
-
+          {/* View */}
           <button
             className="btn btn-primary btn-sm"
             onClick={() =>
-              navigate(`/inventory/${inventoryItem._id}`)
+              navigate(
+                `/inventory/${inventoryItem._id}`
+              )
             }
+            disabled={deleteLoading}
           >
             View
+          </button>
+
+          {/* Delete */}
+          <button
+            className="btn btn-error btn-sm"
+            onClick={handleDelete}
+            disabled={deleteLoading}
+          >
+            {deleteLoading ? "Deleting..." : "Delete"}
           </button>
 
         </div>

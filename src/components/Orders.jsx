@@ -93,7 +93,7 @@ const Orders = () => {
             className="btn btn-primary"
             onClick={() => navigate("/orders/add/misslaneous")}
           >
-            + Add Misslaneous Order
+            + Add Miscellaneous Order
           </button>
         </div>
       </div>

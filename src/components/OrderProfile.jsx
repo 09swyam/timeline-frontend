@@ -555,7 +555,7 @@ const OrderProfile = () => {
                 <option value="">Select</option>
                 <option value="Yellow">Yellow</option>
                 <option value="White">White</option>
-                <option value="RoseGold">RoseGold</option>
+                <option value="RoseGold">Rose</option>
               </select>
             </div>
             <div>

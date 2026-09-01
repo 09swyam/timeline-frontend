@@ -3,10 +3,29 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 const GOLD_VALUE_FACTOR = {
-  "18K": 76/99.5,
-  "14K": 58.5/99.5,
-  "10K": 41.7/99.5,
-  "9K": 38/99.5,
+  "18K": 76 / 99.5,
+  "14K": 58.5 / 99.5,
+  "10K": 41.7 / 99.5,
+  "9K": 38 / 99.5,
+};
+
+// HSN codes for individually-listed gem types on this memo. Precious /
+// semi-precious stone and pearl codes weren't specified for raw-material
+// issue, so those show "-" until confirmed.
+const GEM_HSN_CODES = {
+  labGrown: "71049120",
+  natural: "71023910",
+  precious: "",
+  semiPrecious: "",
+  pearl: "",
+};
+
+const formatDate = (date) => {
+  if (!date) return "-";
+  const d = String(date.getDate()).padStart(2, "0");
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const y = date.getFullYear();
+  return `${d}-${m}-${y}`;
 };
 
 const MaterialIssueChallan = () => {
@@ -19,12 +38,10 @@ const MaterialIssueChallan = () => {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
 
-  // Challan No. / Date are entered manually per issue and saved on the
-  // order so reopening the bill shows what was entered before.
+  // Challan No. is still entered manually per issue and saved on the
+  // order so reopening the bill shows what was entered before. Challan
+  // Date is no longer manual — it's derived from the invoice date.
   const [challanNo, setChallanNo] = useState("");
-  const [challanDate, setChallanDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
 
   const showMessage = (text, type = "success") => {
     setMessage(text);
@@ -46,11 +63,6 @@ const MaterialIssueChallan = () => {
         // Prefill from whatever was already saved on this order.
         if (fetchedOrder?.challanNo) {
           setChallanNo(fetchedOrder.challanNo);
-        }
-        if (fetchedOrder?.challanDate) {
-          setChallanDate(
-            String(fetchedOrder.challanDate).split("T")[0],
-          );
         }
 
         if (fetchedOrder?.assignedKarigar) {
@@ -100,10 +112,60 @@ const MaterialIssueChallan = () => {
   const netGoldWt = Number(inv.netGoldWt) || 0;
   const labGrownDiamondWeight = Number(inv.labGrownDiamondWeight) || 0;
   const naturalDiamondWeight = Number(inv.naturalDiamondWeight) || 0;
-  const diamondWeightTotal = labGrownDiamondWeight + naturalDiamondWeight;
+  const preciousStoneWeight = Number(inv.preciousStoneWeight) || 0;
+  const semiPreciousStoneWeight = Number(inv.semiPreciousStoneWeight) || 0;
+  const pearlWeight = Number(inv.pearlWeight) || 0;
   const goldTypeRaw = (order.product?.goldType || "").toString().trim();
   const karatLabel = goldTypeRaw.toUpperCase() || "-";
   const purityFactor = GOLD_VALUE_FACTOR[karatLabel] ?? 1;
+
+  // Challan Date = invoice date minus 5 days. No manual entry — purely
+  // derived from the invoice already saved on this order.
+  const invoiceDateRaw = inv.invoiceDate ? new Date(inv.invoiceDate) : null;
+  let challanDateComputed = null;
+  if (invoiceDateRaw && !isNaN(invoiceDateRaw)) {
+    challanDateComputed = new Date(invoiceDateRaw);
+    challanDateComputed.setDate(challanDateComputed.getDate() - 5);
+  }
+  const challanDateFormatted = formatDate(challanDateComputed);
+  // ISO (yyyy-mm-dd) form for saving to the backend.
+  const challanDateIso = challanDateComputed
+    ? challanDateComputed.toISOString().split("T")[0]
+    : null;
+
+  // Each individually-listed gem row: { key, label, weight, hsn }.
+  const gemRows = [
+    {
+      key: "labGrown",
+      label: "LAB GROWN DIAMOND",
+      weight: labGrownDiamondWeight,
+      hsn: GEM_HSN_CODES.labGrown,
+    },
+    {
+      key: "natural",
+      label: "NATURAL DIAMOND",
+      weight: naturalDiamondWeight,
+      hsn: GEM_HSN_CODES.natural,
+    },
+    {
+      key: "precious",
+      label: "PRECIOUS STONE",
+      weight: preciousStoneWeight,
+      hsn: GEM_HSN_CODES.precious,
+    },
+    {
+      key: "semiPrecious",
+      label: "SEMI-PRECIOUS STONE",
+      weight: semiPreciousStoneWeight,
+      hsn: GEM_HSN_CODES.semiPrecious,
+    },
+    {
+      key: "pearl",
+      label: "PEARL",
+      weight: pearlWeight,
+      hsn: GEM_HSN_CODES.pearl,
+    },
+  ].filter((row) => row.weight > 0);
 
   const handlePrint = () => {
     window.print();
@@ -116,7 +178,7 @@ const MaterialIssueChallan = () => {
         `${import.meta.env.VITE_API_URL}/order/${orderId}`,
         {
           challanNo,
-          challanDate: challanDate || null,
+          challanDate: challanDateIso,
         },
         { withCredentials: true },
       );
@@ -228,16 +290,13 @@ const MaterialIssueChallan = () => {
                     className="border-b border-dotted border-gray-400 outline-none bg-transparent focus:bg-yellow-50 print:focus:bg-transparent flex-1"
                   />
                 </div>
+                {/* Challan Date — derived from invoice date minus 5 days,
+                    no longer a manual input. */}
                 <div className="flex items-center gap-2 mt-1">
                   <span className="font-semibold whitespace-nowrap">
                     Challan Date :
                   </span>
-                  <input
-                    type="date"
-                    value={challanDate}
-                    onChange={(e) => setChallanDate(e.target.value)}
-                    className="border-b border-dotted border-gray-400 outline-none bg-transparent focus:bg-yellow-50 print:focus:bg-transparent"
-                  />
+                  <span>{challanDateFormatted}</span>
                 </div>
               </td>
             </tr>
@@ -333,19 +392,21 @@ const MaterialIssueChallan = () => {
                 -
               </td>
             </tr>
-            {diamondWeightTotal > 0 && (
-              <tr>
+            {/* Each gem type gets its own row, individually — no combined
+                "diamonds" total anymore. */}
+            {gemRows.map((row, idx) => (
+              <tr key={row.key}>
                 <td className="border border-black text-center align-top px-1 py-1">
-                  2
+                  {idx + 2}
                 </td>
                 <td className="border border-black align-top px-1 py-1">
-                  CUT &amp; POLISHED DIAMONDS
+                  {row.label}
                 </td>
                 <td className="border border-black text-center align-top px-1 py-1">
-                  71023910
+                  {row.hsn || "-"}
                 </td>
                 <td className="border border-black text-right align-top px-1 py-1">
-                  {diamondWeightTotal.toFixed(3)}
+                  {row.weight.toFixed(3)}
                 </td>
                 <td className="border border-black text-center align-top px-1 py-1">
                   cts.
@@ -354,11 +415,7 @@ const MaterialIssueChallan = () => {
                   -
                 </td>
               </tr>
-            )}
-            {/* Filler rows so the table keeps its shape like the sample */}
-            {/* <tr>
-              <td className="border border-black px-1 py-3" colSpan={6}></td>
-            </tr> */}
+            ))}
           </tbody>
           <tfoot>
             <tr className="font-semibold">

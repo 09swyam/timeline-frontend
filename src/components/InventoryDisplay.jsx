@@ -163,12 +163,19 @@ const InventoryDisplay = () => {
   );
 
   const getItemWeight = (itemName) => {
-    const item = inventorylist.find(
-      (item) => item.itemName.toLowerCase() === itemName.toLowerCase(),
-    );
+  const item = inventorylist.find(
+    (item) =>
+      item.itemName.toLowerCase() === itemName.toLowerCase()
+  );
 
-    return item ? item.quantity : 0;
-  };
+  if (!item) return 0;
+
+  return item.purchaseDetails?.reduce(
+    (total, purchase) =>
+      total + Number(purchase.quantity || 0),
+    0
+  ) || 0;
+};
 
   // Clear Search
   const handleClearSearch = () => {
