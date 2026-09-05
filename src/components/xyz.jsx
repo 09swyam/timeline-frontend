@@ -8,13 +8,127 @@ import sign from "../utils/sign.jpeg";
  * CONSTANTS
  * ---------------------------------------------------------------------- */
 
+// 1 carat = 0.2 grams. Gem weights are entered in carats, gold weight is
+// entered/derived in grams, so every gem weight must be converted before
+// it can be subtracted from the gross weight.
 const CARAT_TO_GRAM = 0.2;
 
+// Value factor applied to the (24K) gold rate depending on the karat of
+// the item, as declared on the order. This is a business-defined factor
+// (covers purity + margin), not a strict 24K->18K/14K/10K/9K conversion
+// ratio.
+//
+// NOTE: the 10K and 9K factors below are placeholders derived
+// proportionally from the existing 18K/14K factors (24K -> factor ratio).
+// Confirm the actual business-defined multipliers for 10K and 9K and
+// update these two values before relying on them for real invoices.
 const GOLD_VALUE_FACTOR = {
   "18K": 0.76,
-  "14K": 0.585,
+  "14K": 0.6,
   "10K": 0.42,
   "9K": 0.38,
+};
+
+// GST state codes for the current 28 states + Union Territories.
+// Used to auto-fill "State Code" when the "State" field is typed/selected.
+const STATE_GST_CODES = {
+  "Andhra Pradesh": "37",
+  "Arunachal Pradesh": "12",
+  Assam: "18",
+  Bihar: "10",
+  Chhattisgarh: "22",
+  Goa: "30",
+  Gujarat: "24",
+  Haryana: "06",
+  "Himachal Pradesh": "02",
+  Jharkhand: "20",
+  Karnataka: "29",
+  Kerala: "32",
+  "Madhya Pradesh": "23",
+  Maharashtra: "27",
+  Manipur: "14",
+  Meghalaya: "17",
+  Mizoram: "15",
+  Nagaland: "13",
+  Odisha: "21",
+  Punjab: "03",
+  Rajasthan: "08",
+  Sikkim: "11",
+  "Tamil Nadu": "33",
+  Telangana: "36",
+  Tripura: "16",
+  "Uttar Pradesh": "09",
+  Uttarakhand: "05",
+  "West Bengal": "19",
+  // Union Territories (not part of the 28-state list, kept for completeness)
+  "Andaman and Nicobar Islands": "35",
+  Chandigarh: "04",
+  "Dadra and Nagar Haveli and Daman and Diu": "26",
+  Delhi: "07",
+  "Jammu and Kashmir": "01",
+  Ladakh: "38",
+  Lakshadweep: "31",
+  Puducherry: "34",
+};
+
+// Case-insensitive / whitespace-tolerant lookup for the state code map.
+const getStateCode = (stateName) => {
+  if (!stateName) return "";
+  const normalized = stateName.trim().toLowerCase();
+  const match = Object.keys(STATE_GST_CODES).find(
+    (s) => s.toLowerCase() === normalized,
+  );
+  return match ? STATE_GST_CODES[match] : "";
+};
+
+// HSN codes keyed by the exact `product.description` enum values used on
+// the order schema. Used to auto-fill "HSN Code" from the order's product
+// description.
+const HSN_CODE_MAP = {
+  // Diamond
+  "CUT & POLISHED DIAMOND": "71023910",
+  "CUT & POLISHED LAB GROWN DIAMOND": "71049120",
+  "ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)": "71042110",
+  "NON INDUSTRIAL ROUGH DIAMOND": "71042120",
+  "LAB GROWN ROUGH DIAMOND": "71042900",
+
+  // Silver
+  "JEWELLERY WITH FILIGREE WORK": "71131110",
+  "PLAIN SILVER JEWELLERY": "71131141",
+  "SILVER JEWELLERY STUDDED WITH PEARL": "71131142",
+  "SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131143",
+  "SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131144",
+  "SILVER JEWELLERY PARTS": "71131190",
+
+  // Gold
+  "PLAIN GOLD JEWELLERY": "71131911",
+  "GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131913",
+  "GOLD JEWELLERY STUDDED WITH PEARLS": "71131912",
+  "GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131914",
+  "GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES": "71131915",
+  OTHERS: "71131919",
+
+  // Platinum
+  "PLATINUM JEWELLERY PLAIN": "71131921",
+  "PLATINUM JEWELLERY STUDDED WITH PEARLS": "71131922",
+  "PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131923",
+  "PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131924",
+  PARTS: "71131960",
+  TANZANITE: "71039952",
+  RUBY: "71039110",
+  SAPPHIRE: "71039120",
+  EMERALDS: "71039130",
+  "IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)": "71179010",
+};
+
+// Case-insensitive / whitespace-tolerant lookup for the HSN code map.
+const getHsnCode = (description) => {
+  if (!description) return "";
+  const normalized = description.trim().toUpperCase();
+  const match = Object.keys(HSN_CODE_MAP).find(
+    (d) => d.toUpperCase() === normalized,
+  );
+  return match ? HSN_CODE_MAP[match] : "";
 };
 
 const numberToWords = (num) => {
@@ -23,13 +137,38 @@ const numberToWords = (num) => {
   if (num === 0) return "Zero Rupees Only";
 
   const ones = [
-    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
-    "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
-    "Sixteen", "Seventeen", "Eighteen", "Nineteen",
+    "",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+    "Ten",
+    "Eleven",
+    "Twelve",
+    "Thirteen",
+    "Fourteen",
+    "Fifteen",
+    "Sixteen",
+    "Seventeen",
+    "Eighteen",
+    "Nineteen",
   ];
   const tens = [
-    "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy",
-    "Eighty", "Ninety",
+    "",
+    "",
+    "Twenty",
+    "Thirty",
+    "Forty",
+    "Fifty",
+    "Sixty",
+    "Seventy",
+    "Eighty",
+    "Ninety",
   ];
   const twoDigits = (n) => {
     if (n < 20) return ones[n];
@@ -58,56 +197,174 @@ const numberToWords = (num) => {
   return result.trim() + " Rupees Only";
 };
 
-/* -----------------------------------------------------------------------
- * READ-ONLY display helpers (no inputs, no onChange — everything here is
- * just rendering whatever came from the API)
- * ------------------------------------------------------------------- */
+const inputClass =
+  "w-full border-none outline-none bg-transparent px-1 focus:outline-none focus:ring-0 focus:bg-yellow-50 print:focus:bg-transparent rounded-sm";
 
-// Side-by-side "label ... value" line, mirrors LabeledInput but static.
-const LabeledValue = ({ label, value, unit, className = "" }) => (
+const readOnlyInputClass =
+  "w-full border-none outline-none bg-gray-100 px-1 rounded-sm cursor-not-allowed print:bg-transparent";
+
+// Side-by-side layout (label ... input) — used for the "Gold rate" line,
+// which stays self-contained inside the Description column (the Gross
+// Wt / Rate / Taxable value columns are blank on that line, same as the
+// uploaded bill).
+//
+// `className` lets a caller pin this row to the same fixed height used
+// elsewhere (HEADER_ROW_H) so it lines up with sibling columns; when
+// omitted (e.g. the standalone "Gold rate" line) it just sizes naturally.
+const LabeledInput = ({
+  label,
+  value,
+  onChange,
+  unit,
+  disabled = false,
+  className = "",
+}) => (
   <p className={`flex items-center justify-between gap-2 ${className}`}>
     <span className="whitespace-nowrap">{label}</span>
-    <span className="flex items-center gap-1 flex-1 max-w-[100px] justify-end">
-      <span className="text-right border-b border-dotted border-gray-400 print:border-0 px-1">
-        {value ?? "-"}
-      </span>
+    <span className="flex items-center gap-1 flex-1 max-w-[100px]">
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value}
+        onChange={onChange}
+        readOnly={disabled}
+        disabled={disabled}
+        className={`${disabled ? readOnlyInputClass : inputClass} text-right border-b border-dotted border-gray-400 print:border-0`}
+      />
       {unit && <span className="text-gray-500">{unit}</span>}
     </span>
   </p>
 );
 
+/* -----------------------------------------------------------------------
+ * Row-aligned breakdown helpers
+ *
+ * The product row's Description / Gross Wt / Rate / Taxable value cells
+ * each render a stack of breakdown lines (net gold weight, each gem, and
+ * making/labour). Every line across the four columns uses the SAME fixed
+ * row height (ROW_H) so a label in the Description column lines up with
+ * its weight in Gross Wt, its rate in Rate, and its amount in Taxable
+ * value — exactly like the uploaded bill.
+ *
+ * The very first line of each column (product name / total gross weight /
+ * total rate / total taxable value) is its own "header" row sitting above
+ * the breakdown stack. It previously used a different height in each
+ * column (a <p> with margin in Description, a LabeledInput in Gross Wt,
+ * a plain div in Rate/Taxable value), which threw every row below it out
+ * of alignment even though the breakdown rows themselves matched. HEADER_ROW_H
+ * pins that first row to one shared height across all four columns so the
+ * whole stack — header row included — lines up exactly.
+ * ------------------------------------------------------------------- */
 const ROW_H = "h-[15px]";
+// Tall enough for the product title to wrap onto three lines while still
+// giving Gross Wt / Rate / Taxable value the same fixed height for their
+// row-0 totals.
 const HEADER_ROW_H = "h-[32px]";
+// Caps the title at 3 lines with an ellipsis if it runs longer, using raw
+// CSS (not Tailwind's line-clamp utility) so it works regardless of the
+// project's Tailwind version/config.
+const clampStyle = {
+  display: "-webkit-box",
+  WebkitLineClamp: 3,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+};
 
+// Description column: label only, no input.
 const BreakdownLabel = ({ children }) => (
   <div className={`${ROW_H} flex items-center text-[8px] whitespace-nowrap`}>
     {children}
   </div>
 );
 
-const BreakdownValue = ({ value, unit }) => (
+// Gross Wt / Rate columns: an editable (or read-only/computed) value.
+const BreakdownInput = ({ value, onChange, unit, disabled = false }) => (
   <div className={`${ROW_H} flex items-center justify-end gap-1`}>
-    <span className="text-right w-[45px] border-b border-dotted border-gray-400 print:border-0 px-1">
-      {value ?? "-"}
-    </span>
+    <input
+      type="text"
+      inputMode="decimal"
+      value={value}
+      onChange={onChange}
+      readOnly={disabled}
+      disabled={disabled}
+      className={`${disabled ? readOnlyInputClass : inputClass} text-right w-[45px] border-b border-dotted border-gray-400 print:border-0`}
+    />
     {unit && <span className="text-gray-500 text-[7px]">{unit}</span>}
   </div>
 );
 
+// Taxable value column: a computed, read-only amount.
 const BreakdownAmount = ({ value }) => (
   <div className={`${ROW_H} flex items-center justify-end`}>
     <span>{value}</span>
   </div>
 );
 
-const MisslaneousInvoice = () => {
+const Invoice = () => {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [invoiceId, setInvoiceId] = useState(null);
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [modeOfTransport, setModeOfTransport] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState("");
+  const [vechicleNumber, setVechicleNumber] = useState("");
+  const [placeOfSupply, setPlaceOfSupply] = useState("");
+  const [customerState, setCustomerState] = useState("");
+  const [customerStateCode, setCustomerStateCode] = useState("");
+  const [customerGSTIN, setCustomerGSTIN] = useState("");
+  const [goldRate, setGoldRate] = useState(0);
+  const [hsnCode, setHsnCode] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [grossWeight, setGrossWeight] = useState(0);
+  const [labGrownDiamondWeight, setLabGrownDiamondWeight] = useState(0);
+  const [naturalDiamondWeight, setNaturalDiamondWeight] = useState(0);
+  const [preciousStoneWeight, setPreciousStoneWeight] = useState(0);
+  const [semiPreciousStoneWeight, setSemiPreciousStoneWeight] = useState(0);
+  const [pearlWeight, setPearlWeight] = useState(0);
+  const [labGrownDiamondRate, setLabGrownDiamondRate] = useState(0);
+  const [naturalDiamondRate, setNaturalDiamondRate] = useState(0);
+  const [preciousStoneRate, setPreciousStoneRate] = useState(0);
+  const [semiPreciousStoneRate, setSemiPreciousStoneRate] = useState(0);
+  const [pearlRate, setPearlRate] = useState(0);
+  const [makingLabour, setMakingLabour] = useState(0);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
+  const [saving, setSaving] = useState(false);
+
+  const applyOrderData = (orderData) => {
+    setOrder(orderData);
+    const inv = orderData.invoice?.[0] || {};
+    setInvoiceId(inv._id || null);
+    setInvoiceNumber(inv.invoiceNumber ?? "");
+    setModeOfTransport(inv.modeOfTransport || "");
+    setInvoiceDate(
+      inv.invoiceDate ? String(inv.invoiceDate).split("T")[0] : "",
+    );
+    setVechicleNumber(inv.vechicleNumber || "");
+    setPlaceOfSupply(inv.placeOfSupply || "");
+    setCustomerState(inv.customerState || "");
+    setCustomerStateCode(
+      inv.customerStateCode || getStateCode(inv.customerState) || "",
+    );
+    setCustomerGSTIN(inv.customerGSTIN || "");
+    setGoldRate(inv.goldRate || 0);
+    // HSN code: prefer whatever was already saved on the invoice, otherwise
+    // auto-detect it from the order's product description.
+    setHsnCode(getHsnCode(orderData.product?.description) || inv.hsnCode || "");
+    setQuantity(inv.quantity ?? 1);
+    setGrossWeight(inv.grossWeight || 0);
+    setLabGrownDiamondWeight(inv.labGrownDiamondWeight || 0);
+    setNaturalDiamondWeight(inv.naturalDiamondWeight || 0);
+    setPreciousStoneWeight(inv.preciousStoneWeight || 0);
+    setSemiPreciousStoneWeight(inv.semiPreciousStoneWeight || 0);
+    setPearlWeight(inv.pearlWeight || 0);
+    setMakingLabour(inv.makingLabour || 0);
+    setLabGrownDiamondRate(inv.labGrownDiamondRate || 0);
+    setNaturalDiamondRate(inv.naturalDiamondRate || 0);
+    setPreciousStoneRate(inv.preciousStoneRate || 0);
+    setSemiPreciousStoneRate(inv.semiPreciousStoneRate || 0);
+    setPearlRate(inv.pearlRate || 0);
+  };
 
   const showMessage = (text, type = "success") => {
     setMessage(text);
@@ -117,48 +374,24 @@ const MisslaneousInvoice = () => {
 
   const fetchOrder = async () => {
     try {
-      setLoading(true);
       const res = await axios.get(
         `${import.meta.env.VITE_API_URL}/order/${orderId}`,
-        { withCredentials: true },
+        {
+          withCredentials: true,
+        },
       );
-      setOrder(res.data.order);
+      applyOrderData(res.data.order);
     } catch (err) {
       console.log(err);
-      setErrorMsg(
-        err.response?.data?.message || "Unable to load this order.",
-      );
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId]);
+  }, []);
 
-  const handleCompleteOrder = async () => {
-    try {
-      setSaving(true);
-      const res = await axios.patch(
-        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
-        { completed: true },
-        { withCredentials: true },
-      );
-      setOrder(res.data.order);
-      showMessage("Order marked as completed.", "success");
-    } catch (err) {
-      showMessage(
-        err.response?.data?.message || "Something went wrong.",
-        "error",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
+  if (!order) {
     return (
       <div className="flex justify-center items-center h-screen">
         <span className="loading loading-spinner loading-lg"></span>
@@ -166,52 +399,27 @@ const MisslaneousInvoice = () => {
     );
   }
 
-  if (!order) {
-    return (
-      <div className="flex justify-center items-center h-screen text-center px-4">
-        <p className="text-red-600 font-medium">
-          {errorMsg || "Order not found."}
-        </p>
-      </div>
-    );
-  }
-
-  // Everything below is READ from the invoice that already exists on the
-  // order — nothing is editable and nothing gets saved back.
-  const inv = order.invoice?.[0] || {};
-
-  const invoiceNumber = inv.invoiceNumber ?? "-";
-  const modeOfTransport = inv.modeOfTransport || "-";
-  const invoiceDate = inv.invoiceDate
-    ? String(inv.invoiceDate).split("T")[0]
-    : "-";
-  const vechicleNumber = inv.vechicleNumber || "-";
-  const placeOfSupply = inv.placeOfSupply || "-";
-  const customerState = inv.customerState || "-";
-  const customerStateCode = inv.customerStateCode || "-";
-  const customerGSTIN = inv.customerGSTIN || "-";
-  const goldRate = Number(inv.goldRate) || 0;
-  const hsnCode = inv.hsnCode || "-";
-  const quantity = inv.quantity ?? 1;
-  const grossWeight = Number(inv.grossWeight) || 0;
-  const labGrownDiamondWeight = Number(inv.labGrownDiamondWeight) || 0;
-  const naturalDiamondWeight = Number(inv.naturalDiamondWeight) || 0;
-  const preciousStoneWeight = Number(inv.preciousStoneWeight) || 0;
-  const semiPreciousStoneWeight = Number(inv.semiPreciousStoneWeight) || 0;
-  const pearlWeight = Number(inv.pearlWeight) || 0;
-  const labGrownDiamondRate = Number(inv.labGrownDiamondRate) || 0;
-  const naturalDiamondRate = Number(inv.naturalDiamondRate) || 0;
-  const preciousStoneRate = Number(inv.preciousStoneRate) || 0;
-  const semiPreciousStoneRate = Number(inv.semiPreciousStoneRate) || 0;
-  const pearlRate = Number(inv.pearlRate) || 0;
-  const makingLabour = Number(inv.makingLabour) || 0;
-
   /* -----------------------------------------------------------------------
-   * CALCULATION PIPELINE — same formulas as the editable invoice page, but
-   * purely derived from the fetched invoice/order data (nothing editable).
+   * CALCULATION PIPELINE
+   *
+   * 1. Gross weight (g)              -> entered by user (whole jewelry piece)
+   * 2. Gem weights (ct)              -> entered by user, one per gem type
+   * 3. Total gem weight (ct -> g)    -> converted using CARAT_TO_GRAM
+   * 4. Net gold weight (g)           -> gross weight − total gem weight (g)
+   * 5. Net gold weight bucketed      -> placed under 18K, 14K, 10K or 9K,
+   *                                     whichever karat the order specifies
+   * 6. Gold value                   -> net gold weight × gold rate (₹/g)
+   *                                     × karat value factor
+   * 7. Gem values                   -> each gem's weight (ct) × its own
+   *                                     rate (₹/ct), then summed
+   * 8. Taxable value                -> gold value + gem value + making/labour
+   * 9. GST + rounding               -> as before
    * ------------------------------------------------------------------- */
 
   const goldTypeRaw = (order.product?.goldType || "").toString().trim();
+  // Normalize case so "9k" (as stored on the order schema) and "9K" both
+  // resolve correctly, and match exactly against the known karat values
+  // instead of doing loose substring checks.
   const goldTypeNormalized = goldTypeRaw.toUpperCase();
   const is18K = goldTypeNormalized === "18K";
   const is14K = goldTypeNormalized === "14K";
@@ -228,30 +436,44 @@ const MisslaneousInvoice = () => {
           : goldTypeRaw || "-";
 
   const totalGemWeightCt =
-    labGrownDiamondWeight +
-    naturalDiamondWeight +
-    preciousStoneWeight +
-    semiPreciousStoneWeight +
-    pearlWeight;
+    (Number(labGrownDiamondWeight) || 0) +
+    (Number(naturalDiamondWeight) || 0) +
+    (Number(preciousStoneWeight) || 0) +
+    (Number(semiPreciousStoneWeight) || 0) +
+    (Number(pearlWeight) || 0);
 
   const totalGemWeightGrams = totalGemWeightCt * CARAT_TO_GRAM;
-  const netGoldWeightGrams = Math.max(grossWeight - totalGemWeightGrams, 0);
-  const diamondWeightTotal = labGrownDiamondWeight + naturalDiamondWeight;
+  const netGoldWeightGrams = Math.max(
+    (Number(grossWeight) || 0) - totalGemWeightGrams,
+    0,
+  );
+  const goldWeight18K = is18K ? netGoldWeightGrams : 0;
+  const goldWeight14K = is14K ? netGoldWeightGrams : 0;
+  const goldWeight10K = is10K ? netGoldWeightGrams : 0;
+  const goldWeight9K = is9K ? netGoldWeightGrams : 0;
+  const diamondWeightTotal =
+    (Number(labGrownDiamondWeight) || 0) + (Number(naturalDiamondWeight) || 0);
+  // Purity/value factor is looked up directly by karat label now that
+  // there are four possible karats instead of two.
   const purityFactor = GOLD_VALUE_FACTOR[karatLabel] ?? 1;
-  const goldValue = netGoldWeightGrams * goldRate * purityFactor;
-  const labGrownDiamondValue = labGrownDiamondWeight * labGrownDiamondRate;
-  const naturalDiamondValue = naturalDiamondWeight * naturalDiamondRate;
-  const preciousStoneValue = preciousStoneWeight * preciousStoneRate;
+  const goldValue = netGoldWeightGrams * (Number(goldRate) || 0) * purityFactor;
+  const labGrownDiamondValue =
+    (Number(labGrownDiamondWeight) || 0) * (Number(labGrownDiamondRate) || 0);
+  const naturalDiamondValue =
+    (Number(naturalDiamondWeight) || 0) * (Number(naturalDiamondRate) || 0);
+  const preciousStoneValue =
+    (Number(preciousStoneWeight) || 0) * (Number(preciousStoneRate) || 0);
   const semiPreciousStoneValue =
-    semiPreciousStoneWeight * semiPreciousStoneRate;
-  const pearlValue = pearlWeight * pearlRate;
+    (Number(semiPreciousStoneWeight) || 0) *
+    (Number(semiPreciousStoneRate) || 0);
+  const pearlValue = (Number(pearlWeight) || 0) * (Number(pearlRate) || 0);
   const gemstoneValueTotal =
     labGrownDiamondValue +
     naturalDiamondValue +
     preciousStoneValue +
     semiPreciousStoneValue +
     pearlValue;
-  const makingLabourValue = makingLabour * netGoldWeightGrams || 0;
+  const makingLabourValue = Number(makingLabour) * netGoldWeightGrams || 0;
   const taxableValue = goldValue + gemstoneValueTotal + makingLabourValue;
   const isIntraState =
     (customerState || "").trim().toLowerCase() === "maharashtra";
@@ -265,8 +487,94 @@ const MisslaneousInvoice = () => {
   const invoiceTotalRounded = Math.round(invoiceTotalRaw);
   const roundOff = invoiceTotalRounded - invoiceTotalRaw;
 
+  const handleUpdate = async () => {
+    setSaving(true);
+    try {
+      const invoicePayload = {
+        ...(invoiceId ? { _id: invoiceId } : {}),
+        invoiceNumber: invoiceNumber === "" ? undefined : Number(invoiceNumber),
+        modeOfTransport,
+        vechicleNumber,
+        placeOfSupply,
+        customerState,
+        customerStateCode,
+        customerGSTIN,
+        grossWeight: Number(grossWeight) || 0,
+        goldWeight18K,
+        goldWeight14K,
+        goldWeight10K,
+        goldWeight9K,
+        labGrownDiamondWeight: Number(labGrownDiamondWeight) || 0,
+        naturalDiamondWeight: Number(naturalDiamondWeight) || 0,
+        preciousStoneWeight: Number(preciousStoneWeight) || 0,
+        semiPreciousStoneWeight: Number(semiPreciousStoneWeight) || 0,
+        pearlWeight: Number(pearlWeight) || 0,
+        makingLabour: Number(makingLabour) || 0,
+        goldRate: Number(goldRate) || 0,
+        hsnCode,
+        quantity: Number(quantity) || 1,
+        invoiceDate: invoiceDate || null,
+        labGrownDiamondRate: Number(labGrownDiamondRate) || 0,
+        naturalDiamondRate: Number(naturalDiamondRate) || 0,
+        preciousStoneRate: Number(preciousStoneRate) || 0,
+        semiPreciousStoneRate: Number(semiPreciousStoneRate) || 0,
+        pearlRate: Number(pearlRate) || 0,
+        billRate: Math.round(taxableValue) || 0,
+        billAfterTaxRate: invoiceTotalRounded.toFixed(2) || 0,
+        labourRate: makingLabour || 0,
+        netGoldWt: netGoldWeightGrams.toFixed(3) || 0,
+      };
+
+      const res = await axios.patch(
+        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
+        {
+          invoice: [invoicePayload],
+          totalAmount: Math.round(taxableValue),
+        },
+        { withCredentials: true },
+      );
+
+      applyOrderData(res.data.order);
+      showMessage(
+        res.data.message || "Invoice updated successfully",
+        "success",
+      );
+    } catch (err) {
+      console.log(err);
+      showMessage(
+        err.response?.data?.message || "Something went wrong while saving",
+        "error",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCompleteOrder = async () => {
+    try {
+      setSaving(true);
+
+      const res = await axios.patch(
+        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
+        { completed: true },
+        { withCredentials: true },
+      );
+
+      applyOrderData(res.data.order);
+
+      showMessage("Order marked as completed.", "success");
+    } catch (err) {
+      showMessage(
+        err.response?.data?.message || "Something went wrong.",
+        "error",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -276,8 +584,11 @@ const MisslaneousInvoice = () => {
   @media print {
     .no-print { display: none !important; }
     body { background: white !important; }
+
     body * { visibility: hidden; }
+
     #invoice-print-area, #invoice-print-area * { visibility: visible; }
+
     #invoice-print-area {
       position: absolute;
       top: 0;
@@ -290,6 +601,7 @@ const MisslaneousInvoice = () => {
   }
 `}</style>
 
+      {/* Toast / alert */}
       {message && (
         <div
           className={`no-print fixed top-4 right-4 z-50 rounded-lg px-4 py-3 shadow-lg text-sm font-medium text-white transition-all ${
@@ -308,6 +620,7 @@ const MisslaneousInvoice = () => {
         <table className="w-full border-collapse border border-black text-[10px]">
           <tbody>
             <tr>
+              {/* Logo */}
               <td className="border border-black w-[120px] h-[70px] text-center align-middle">
                 <img
                   src={nyamahLogo}
@@ -315,6 +628,7 @@ const MisslaneousInvoice = () => {
                   className="w-full h-full mx-auto object-contain"
                 />
               </td>
+              {/* Company */}
               <td className="border border-black text-center align-middle">
                 <h1 className="text-[24px] font-bold tracking-[2px] text-red-700 uppercase">
                   NYAMAH JEWELRY
@@ -332,7 +646,7 @@ const MisslaneousInvoice = () => {
           </tbody>
         </table>
 
-        {/* Invoice meta row */}
+        {/* Invoice meta row (Invoice No / Mode of Transport / Vehicle No) */}
         <table className="w-full border-collapse text-[10px]">
           <tbody>
             <tr>
@@ -340,13 +654,23 @@ const MisslaneousInvoice = () => {
                 Invoice No.
               </td>
               <td className="border border-black px-2 py-1 w-1/4">
-                {invoiceNumber}
+                <input
+                  type="text"
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  className={inputClass}
+                />
               </td>
               <td className="border border-black font-semibold px-2 py-1 w-1/4">
                 Mode of Transport
               </td>
               <td className="border border-black px-2 py-1 w-1/4">
-                {modeOfTransport}
+                <input
+                  type="text"
+                  value={modeOfTransport}
+                  onChange={(e) => setModeOfTransport(e.target.value)}
+                  className={inputClass}
+                />
               </td>
             </tr>
             <tr>
@@ -354,13 +678,23 @@ const MisslaneousInvoice = () => {
                 Invoice Date
               </td>
               <td className="border border-black px-2 py-1">
-                {invoiceDate}
+                <input
+                  type="date"
+                  value={invoiceDate}
+                  onChange={(e) => setInvoiceDate(e.target.value)}
+                  className={inputClass}
+                />
               </td>
               <td className="border border-black font-semibold px-2 py-1">
                 Veh. No.
               </td>
               <td className="border border-black px-2 py-1">
-                {vechicleNumber}
+                <input
+                  type="text"
+                  value={vechicleNumber}
+                  onChange={(e) => setVechicleNumber(e.target.value)}
+                  className={inputClass}
+                />
               </td>
             </tr>
           </tbody>
@@ -370,6 +704,7 @@ const MisslaneousInvoice = () => {
         <table className="w-full border-collapse text-[10px]">
           <tbody>
             <tr>
+              {/* Supplier */}
               <td
                 rowSpan={2}
                 className="border border-black w-[42%] align-top p-2"
@@ -402,15 +737,37 @@ const MisslaneousInvoice = () => {
                 </div>
               </td>
 
+              {/* Invoice Details */}
               <td className="border border-black p-0">
                 <table className="w-full border-collapse">
                   <tbody>
+                    {/* <tr>
+                      <td className="border border-black font-semibold w-1/2 px-2 py-1">
+                        Invoice No.
+                      </td>
+                      <td className="border border-black px-2 py-1">
+                        {invoiceNumber || "-"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-black font-semibold px-2 py-1">
+                        Invoice Date
+                      </td>
+                      <td className="border border-black px-2 py-1">
+                        {invoiceDate || "-"}
+                      </td>
+                    </tr> */}
                     <tr>
                       <td className="border border-black font-semibold px-2 py-1">
                         Place of Supply
                       </td>
                       <td className="border border-black px-2 py-1">
-                        {placeOfSupply}
+                        <input
+                          type="text"
+                          value={placeOfSupply}
+                          onChange={(e) => setPlaceOfSupply(e.target.value)}
+                          className={inputClass}
+                        />
                       </td>
                     </tr>
                   </tbody>
@@ -422,6 +779,7 @@ const MisslaneousInvoice = () => {
                 <table className="w-full border-collapse">
                   <tbody>
                     <tr>
+                      {/* Bill To */}
                       <td className="border border-black w-1/2 align-top p-2">
                         <h3 className="font-bold mb-2">
                           Details of Reciver (Bill to)
@@ -437,15 +795,47 @@ const MisslaneousInvoice = () => {
                           <b>PAN :</b> {order.customer?.panNumber || "-"}
                         </p>
                         <p>
-                          <b>State :</b> {customerState}
+                          <b>State :</b>{" "}
+                          <input
+                            type="text"
+                            list="state-options"
+                            value={customerState}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setCustomerState(value);
+                              const code = getStateCode(value);
+                              if (code) setCustomerStateCode(code);
+                            }}
+                            className={`${inputClass} inline w-auto`}
+                          />
+                          <datalist id="state-options">
+                            {Object.keys(STATE_GST_CODES).map((s) => (
+                              <option key={s} value={s} />
+                            ))}
+                          </datalist>
                         </p>
                         <p>
-                          <b>State Code :</b> {customerStateCode}
+                          <b>State Code :</b>{" "}
+                          <input
+                            type="text"
+                            value={customerStateCode}
+                            onChange={(e) =>
+                              setCustomerStateCode(e.target.value)
+                            }
+                            className={`${inputClass} inline w-auto`}
+                          />
                         </p>
                         <p>
-                          <b>GSTIN :</b> {customerGSTIN}
+                          <b>GSTIN :</b>{" "}
+                          <input
+                            type="text"
+                            value={customerGSTIN}
+                            onChange={(e) => setCustomerGSTIN(e.target.value)}
+                            className={`${inputClass} inline w-auto`}
+                          />
                         </p>
                       </td>
+                      {/* Ship To */}
                       <td className="border border-black w-1/2 align-top p-2">
                         <h3 className="font-bold mb-2">
                           Details of Consignee (Ship to)
@@ -461,13 +851,13 @@ const MisslaneousInvoice = () => {
                           <b>PAN :</b> {order.customer?.panNumber || "-"}
                         </p>
                         <p>
-                          <b>State :</b> {customerState}
+                          <b>State :</b> {customerState || "-"}
                         </p>
                         <p>
-                          <b>State Code :</b> {customerStateCode}
+                          <b>State Code :</b> {customerStateCode || "-"}
                         </p>
                         <p>
-                          <b>GSTIN :</b> {customerGSTIN}
+                          <b>GSTIN :</b> {customerGSTIN || "-"}
                         </p>
                       </td>
                     </tr>
@@ -479,6 +869,10 @@ const MisslaneousInvoice = () => {
         </table>
 
         {/* Product Table */}
+        {/* table-fixed locks every column to its declared width (th
+            widths below) so a long product description can never force
+            the whole table wider than the page — it wraps inside its own
+            cell instead of pushing HSN/Qty/Kt etc. off to the side. */}
         <table className="w-full border-collapse text-[9px] table-fixed">
           <thead>
             <tr>
@@ -543,6 +937,12 @@ const MisslaneousInvoice = () => {
                 1
               </td>
 
+              {/* Description: item name (row 0, pinned to HEADER_ROW_H so
+                  it lines up with the row-0 totals in Gross Wt / Rate /
+                  Taxable value), then the LABELS for each breakdown line
+                  (the actual weight / rate / amount for each line live in
+                  the Gross Wt / Rate / Taxable value columns below,
+                  row-aligned via ROW_H). */}
               <td className="border border-black align-top px-1 py-1">
                 <div>
                   <div
@@ -552,7 +952,7 @@ const MisslaneousInvoice = () => {
                     {`${order.product?.description} (${order.product?.productName})`}
                   </div>
 
-                  <BreakdownLabel>{`Net ${inv.element} weight`}</BreakdownLabel>
+                  <BreakdownLabel>{`Net gold weight (${karatLabel})`}</BreakdownLabel>
                   <BreakdownLabel>Lab grown diamond wt</BreakdownLabel>
                   <BreakdownLabel>Natural diamond wt</BreakdownLabel>
                   <BreakdownLabel>Precious stone wt</BreakdownLabel>
@@ -560,40 +960,84 @@ const MisslaneousInvoice = () => {
                   <BreakdownLabel>Pearl wt</BreakdownLabel>
                   <BreakdownLabel>Making/Labour</BreakdownLabel>
 
+                  {/* Gold rate stays a self-contained label+input line,
+                      same as the uploaded bill (other columns blank here). */}
                   <div className="mt-1">
-                    <LabeledValue
-                      label="Element rate "
+                    <LabeledInput
+                      label="Gold rate (99.5)"
                       unit="₹/g"
                       value={goldRate}
+                      onChange={(e) => setGoldRate(e.target.value)}
                     />
                   </div>
                 </div>
               </td>
 
-              <td className="border border-black text-center align-top px-1 py-1 text-[8px]">
-                {hsnCode}
+              <td className="border border-black text-center align-top px-1 py-1">
+                <input
+                  type="text"
+                  value={hsnCode}
+                  onChange={(e) => setHsnCode(e.target.value)}
+                  className={`${inputClass} text-[8px]`}
+                />
               </td>
               <td className="border border-black text-center align-top px-1 py-1">
-                {quantity}
+                <input
+                  type="text"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className={inputClass}
+                />
               </td>
               <td className="border border-black text-center align-top px-1 py-1">
                 {karatLabel}
               </td>
 
+              {/* Gross Wt: total gross weight on top (row 0, pinned to
+                  HEADER_ROW_H to match the Description title row), then
+                  every breakdown weight (net gold wt, each gem wt in
+                  carats, and the making/labour weight) row-aligned with
+                  the Description labels. */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div>
-                  <div
-                    className={`${HEADER_ROW_H} flex items-center justify-center`}
-                  >
-                    {grossWeight}
-                  </div>
-                  <BreakdownValue value={netGoldWeightGrams.toFixed(3)} />
-                  <BreakdownValue value={labGrownDiamondWeight} unit="ct" />
-                  <BreakdownValue value={naturalDiamondWeight} unit="ct" />
-                  <BreakdownValue value={preciousStoneWeight} unit="ct" />
-                  <BreakdownValue value={semiPreciousStoneWeight} unit="ct" />
-                  <BreakdownValue value={pearlWeight} unit="ct" />
-                  <BreakdownValue value={netGoldWeightGrams.toFixed(3)} />
+                  <LabeledInput
+                    className={HEADER_ROW_H}
+                    value={grossWeight}
+                    onChange={(e) => setGrossWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={netGoldWeightGrams.toFixed(3)}
+                    disabled
+                  />
+                  <BreakdownInput
+                    value={labGrownDiamondWeight}
+                    unit="ct"
+                    onChange={(e) => setLabGrownDiamondWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={naturalDiamondWeight}
+                    unit="ct"
+                    onChange={(e) => setNaturalDiamondWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={preciousStoneWeight}
+                    unit="ct"
+                    onChange={(e) => setPreciousStoneWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={semiPreciousStoneWeight}
+                    unit="ct"
+                    onChange={(e) => setSemiPreciousStoneWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={pearlWeight}
+                    unit="ct"
+                    onChange={(e) => setPearlWeight(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={netGoldWeightGrams.toFixed(3)}
+                    disabled
+                  />
                 </div>
               </td>
 
@@ -601,6 +1045,10 @@ const MisslaneousInvoice = () => {
                 {diamondWeightTotal.toFixed(3)}
               </td>
 
+              {/* Rate: total (unrounded) taxable value on top (row 0,
+                  pinned to HEADER_ROW_H), then the effective gold rate,
+                  each gem's rate, and the making/labour rate —
+                  row-aligned with the labels. */}
               <td className="border border-black align-top px-1 py-1">
                 <div className="flex flex-col items-end">
                   <div
@@ -614,15 +1062,43 @@ const MisslaneousInvoice = () => {
                     />
                     <p className="text-gray-500">₹/g</p>
                   </div>
-                  <BreakdownValue value={labGrownDiamondRate} unit="₹/ct" />
-                  <BreakdownValue value={naturalDiamondRate} unit="₹/ct" />
-                  <BreakdownValue value={preciousStoneRate} unit="₹/ct" />
-                  <BreakdownValue value={semiPreciousStoneRate} unit="₹/ct" />
-                  <BreakdownValue value={pearlRate} unit="₹/ct" />
-                  <BreakdownValue value={makingLabour} unit="₹/g" />
+                  <BreakdownInput
+                    value={labGrownDiamondRate}
+                    unit="₹/ct"
+                    onChange={(e) => setLabGrownDiamondRate(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={naturalDiamondRate}
+                    unit="₹/ct"
+                    onChange={(e) => setNaturalDiamondRate(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={preciousStoneRate}
+                    unit="₹/ct"
+                    onChange={(e) => setPreciousStoneRate(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={semiPreciousStoneRate}
+                    unit="₹/ct"
+                    onChange={(e) => setSemiPreciousStoneRate(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={pearlRate}
+                    unit="₹/ct"
+                    onChange={(e) => setPearlRate(e.target.value)}
+                  />
+                  <BreakdownInput
+                    value={makingLabour}
+                    unit="₹/g"
+                    onChange={(e) => setMakingLabour(e.target.value)}
+                  />
                 </div>
               </td>
 
+              {/* Taxable value: total on top (row 0, pinned to
+                  HEADER_ROW_H), then each computed amount (gold value,
+                  each gem value, making/labour value) row-aligned with
+                  the labels. */}
               <td className="border border-black text-right align-top px-1 py-1 font-semibold">
                 <div className="flex flex-col items-end">
                   <div
@@ -660,6 +1136,7 @@ const MisslaneousInvoice = () => {
               </td>
             </tr>
 
+            {/* Column totals row */}
             <tr className="font-semibold">
               <td className="border border-black px-1 py-1" colSpan={8}></td>
               <td className="border border-black text-right px-1 py-1">
@@ -788,7 +1265,7 @@ const MisslaneousInvoice = () => {
         </table>
       </div>
 
-      {/* Action buttons (hidden on print) — Print only, no edit/update */}
+      {/* Action buttons (hidden on print) */}
       <div className="no-print max-w-[210mm] mx-auto mt-4 flex items-center justify-end gap-3 px-2">
         <button
           onClick={handlePrint}
@@ -797,19 +1274,22 @@ const MisslaneousInvoice = () => {
           Print Invoice
         </button>
         <button
+          onClick={handleUpdate}
+          disabled={saving}
+          className="btn btn-primary px-4 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          {saving ? "Saving..." : "Update Details"}
+        </button>
+        <button
           onClick={handleCompleteOrder}
           disabled={saving || order.completed}
-          className="px-4 py-2 rounded-md bg-green-600 text-white disabled:opacity-60 disabled:cursor-not-allowed"
+          className="px-4 py-2 rounded-md bg-green-600 text-white"
         >
-          {order.completed
-            ? "Order Completed"
-            : saving
-              ? "Saving..."
-              : "Mark Order Completed"}
+          {order.completed ? "Order Completed" : "Mark Order Completed"}
         </button>
       </div>
     </div>
   );
 };
 
-export default MisslaneousInvoice;
+export default Invoice;

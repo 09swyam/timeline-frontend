@@ -237,8 +237,12 @@ const OrderAdd = () => {
                 <option value="RUBY">RUBY</option>
                 <option value="SAPPHIRE">SAPPHIRE</option>
                 <option value="EMERALDS">EMERALDS</option>
+                <option value="SEMI PRECIOUS STONES">SEMI PRECIOUS STONES</option>
                 <option value="IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)">
                   IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)
+                </option>
+                <option value="LABOUR">
+                  LABOUR
                 </option>
               </select>
             </div>
@@ -352,7 +356,6 @@ const OrderAdd = () => {
                 className="input input-bordered w-full"
                 value={totalAmount}
                 onChange={(e) => setTotalAmount(e.target.value)}
-                required
               />
             </div>
             <div>

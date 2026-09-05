@@ -119,6 +119,8 @@ const HSN_CODE_MAP = {
   SAPPHIRE: "71039120",
   EMERALDS: "71039130",
   "IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)": "71179010",
+  "SEMI PRECIOUS STONES": "71031029",
+  LABOUR: "998898"
 };
 
 // Case-insensitive / whitespace-tolerant lookup for the HSN code map.
@@ -129,6 +131,49 @@ const getHsnCode = (description) => {
     (d) => d.toUpperCase() === normalized,
   );
   return match ? HSN_CODE_MAP[match] : "";
+};
+
+// Descriptions that are "pure" diamonds/gemstones — i.e. loose stones sold
+// as-is, NOT mounted into jewellery. These attract a lower GST rate
+// (1.5% total) than finished/studded jewellery (3% total). Each of these
+// already has its own distinct HSN code in HSN_CODE_MAP above.
+const PURE_GEM_DIAMOND_DESCRIPTIONS = new Set([
+  "CUT & POLISHED DIAMOND", // natural
+  "CUT & POLISHED LAB GROWN DIAMOND", // lab grown
+  "TANZANITE",
+  "RUBY",
+  "SAPPHIRE",
+  "EMERALDS",
+]);
+
+// Case-insensitive / whitespace-tolerant check for the pure gem/diamond set.
+const isPureGemOrDiamondDescription = (description) => {
+  if (!description) return false;
+  return PURE_GEM_DIAMOND_DESCRIPTIONS.has(description.trim().toUpperCase());
+};
+
+// Descriptions that get their own flat total-GST rate instead of the usual
+// 1.5% (pure gem/diamond) or 3% (jewellery) slabs:
+//   - LABOUR                 -> 5%   total GST (2.5% CGST + 2.5% SGST, or 5% IGST)
+//   - SEMI_PRECIOUS_STONES   -> 0.25% total GST (0.125% CGST + 0.125% SGST, or 0.25% IGST)
+// These take priority over the pure-gem/diamond and default jewellery rates.
+const GST_RATE_BY_DESCRIPTION = {
+  LABOUR: 5,
+  "SEMI PRECIOUS STONES": 0.25,
+};
+
+// Case-insensitive / whitespace-tolerant lookup. Returns null when the
+// description isn't one of the special flat-rate cases above, so the
+// caller can fall back to the pure-gem/diamond or default jewellery rate.
+const getSpecialGstRate = (description) => {
+  if (!description) return null;
+  const normalized = description.trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(
+    GST_RATE_BY_DESCRIPTION,
+    normalized,
+  )
+    ? GST_RATE_BY_DESCRIPTION[normalized]
+    : null;
 };
 
 const numberToWords = (num) => {
@@ -209,7 +254,7 @@ const readOnlyInputClass =
 // uploaded bill).
 //
 // `className` lets a caller pin this row to the same fixed height used
-// elsewhere (HEADER_ROW_H) so it lines up with sibling columns; when
+// elsewhere (HEADER_ROW_H so it lines up with sibling columns; when
 // omitted (e.g. the standalone "Gold rate" line) it just sizes naturally.
 const LabeledInput = ({
   label,
@@ -413,7 +458,15 @@ const Invoice = () => {
    * 7. Gem values                   -> each gem's weight (ct) × its own
    *                                     rate (₹/ct), then summed
    * 8. Taxable value                -> gold value + gem value + making/labour
-   * 9. GST + rounding               -> as before
+   * 9. GST + rounding               -> the description drives the total GST
+   *                                     rate:
+   *                                       - LABOUR                -> 5%
+   *                                       - SEMI_PRECIOUS_STONES  -> 0.25%
+   *                                       - pure diamonds/gemstones (loose,
+   *                                         not mounted into jewellery)
+   *                                                               -> 1.5%
+   *                                       - everything else (jewellery,
+   *                                         studded pieces, etc.) -> 3%
    * ------------------------------------------------------------------- */
 
   const goldTypeRaw = (order.product?.goldType || "").toString().trim();
@@ -477,9 +530,22 @@ const Invoice = () => {
   const taxableValue = goldValue + gemstoneValueTotal + makingLabourValue;
   const isIntraState =
     (customerState || "").trim().toLowerCase() === "maharashtra";
-  const cgstRate = isIntraState ? 1.5 : 0;
-  const sgstRate = isIntraState ? 1.5 : 0;
-  const igstRate = isIntraState ? 0 : 3;
+  // Pure diamonds/gemstones (loose cut & polished diamonds — natural or lab
+  // grown — and precious gemstones like tanzanite, ruby, sapphire, emerald)
+  // attract 1.5% total GST instead of the usual 3% charged on finished /
+  // studded jewellery.
+  const isPureGemOrDiamond = isPureGemOrDiamondDescription(
+    order.product?.description,
+  );
+  // LABOUR and SEMI_PRECIOUS_STONES descriptions get their own flat GST
+  // rate (5% and 0.25% respectively), overriding the pure-gem/diamond and
+  // default jewellery rates above.
+  const specialGstRate = getSpecialGstRate(order.product?.description);
+  const totalGstRate =
+    specialGstRate !== null ? specialGstRate : isPureGemOrDiamond ? 1.5 : 3;
+  const cgstRate = isIntraState ? totalGstRate / 2 : 0;
+  const sgstRate = isIntraState ? totalGstRate / 2 : 0;
+  const igstRate = isIntraState ? 0 : totalGstRate;
   const cgstAmount = (taxableValue * cgstRate) / 100;
   const sgstAmount = (taxableValue * sgstRate) / 100;
   const igstAmount = (taxableValue * igstRate) / 100;
@@ -741,22 +807,6 @@ const Invoice = () => {
               <td className="border border-black p-0">
                 <table className="w-full border-collapse">
                   <tbody>
-                    {/* <tr>
-                      <td className="border border-black font-semibold w-1/2 px-2 py-1">
-                        Invoice No.
-                      </td>
-                      <td className="border border-black px-2 py-1">
-                        {invoiceNumber || "-"}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-black font-semibold px-2 py-1">
-                        Invoice Date
-                      </td>
-                      <td className="border border-black px-2 py-1">
-                        {invoiceDate || "-"}
-                      </td>
-                    </tr> */}
                     <tr>
                       <td className="border border-black font-semibold px-2 py-1">
                         Place of Supply

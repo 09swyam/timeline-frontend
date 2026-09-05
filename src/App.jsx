@@ -21,6 +21,7 @@ import AddMisslaneousOrder from "./components/AddMisslaneousOrder";
 import MisslaneousInvoice from "./components/MisslaneousInvoice";
 import LabourBill from "./components/LabourBill";
 import MaterialIssueChallan from "./components/MaterialIssueChallan";
+import KarigarChitthi from "./components/KarigarChitthi";
 
 function App() {
   return (
@@ -54,13 +55,12 @@ function App() {
               path="/orders/add/misslaneous"
               element={<AddMisslaneousOrder />}
             />
-
             <Route path="/labourBill/:orderId" element={<LabourBill />} />
-
             <Route
               path="/materialIssue/:orderId"
               element={<MaterialIssueChallan />}
             />
+            <Route path="/karigarChitthi/:orderId" element={<KarigarChitthi />} />
           </Route>
         </Routes>
       </BrowserRouter>

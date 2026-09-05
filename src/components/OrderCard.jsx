@@ -134,6 +134,12 @@ const OrderCard = ({ order }) => {
           )}
           <button
             className="btn btn-primary btn-sm"
+            onClick={() => navigate(`/karigarChitthi/${order.orderId}`)}
+          >
+            Karigar Chitthi
+          </button>
+          <button
+            className="btn btn-primary btn-sm"
             onClick={() => navigate(`/orders/${order.orderId}`)}
           >
             View

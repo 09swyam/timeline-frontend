@@ -256,6 +256,13 @@ const InventoryProfile = () => {
     });
   };
 
+  // ==================== SORT PURCHASE ENTRIES ====================
+
+  // Latest date will appear at the top
+  const sortedPurchaseDetails = [...purchaseDetails].sort(
+    (a, b) => new Date(b.date) - new Date(a.date)
+  );
+
   // ==================== LOADING ====================
 
   if (!inventory) {
@@ -464,9 +471,9 @@ const InventoryProfile = () => {
 
                 {/* ==================== PURCHASE ENTRIES ==================== */}
 
-                {purchaseDetails.length > 0 ? (
+                {sortedPurchaseDetails.length > 0 ? (
 
-                  purchaseDetails.map(
+                  sortedPurchaseDetails.map(
                     (purchase, index) => {
 
                       const quantity = Number(
@@ -489,9 +496,12 @@ const InventoryProfile = () => {
                         >
 
                           <td className="pl-8">
-                            {formatDate(
+                            {/* {formatDate(
                               purchase.date
-                            )}
+                            )} */}
+                            {purchase.reference || formatDate(
+                              purchase.date
+                            ) }
                           </td>
 
                           <td className="text-right whitespace-nowrap">
@@ -542,7 +552,9 @@ const InventoryProfile = () => {
                       colSpan="5"
                       className="text-center py-10 opacity-60"
                     >
+
                       No purchase entries found.
+
                       <br />
 
                       <button
