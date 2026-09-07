@@ -561,7 +561,7 @@ const InventoryDisplay = () => {
 
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>
-                      INVENTORY AS ON 1ST APRIL
+                      CURRENT INVENTORY 
                     </td>
 
                     <td className={tdClass}>-</td>
@@ -580,29 +580,29 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>{getItemWeight("Gold 99.50")}</td>
                     
 
-                    <td className={tdClass}>{getItemWeight("Gold 18K")}</td>
+                    <td className={tdClass}>-</td>
 
-                    <td className={tdClass}>{getItemWeight("Gold 14K")}</td>
-                    <td className={tdClass}>{getItemWeight("Gold 10K")}</td>
-                    <td className={tdClass}>{getItemWeight("Gold 9K")}</td>
+                    <td className={tdClass}>-</td>
+                    <td className={tdClass}>-</td>
+                    <td className={tdClass}>-</td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Lab Diamond")}
+                      {getItemWeight("Lab Diamond").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Natural Diamond")}
+                      {getItemWeight("Natural Diamond").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Precious Stone")}
+                      {getItemWeight("Precious Stone").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Semi Precious Stone")}
+                      {getItemWeight("Semi Precious Stone").toFixed(3)}
                     </td>
 
-                    <td className={tdClass}>{getItemWeight("Pearl")}</td>
+                    <td className={tdClass}>{getItemWeight("Pearl").toFixed(3)}</td>
 
                     {/* AMOUNT TOTAL */}
                     <td className={tdClass}>-</td>
@@ -640,17 +640,17 @@ const InventoryDisplay = () => {
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Gold 18K") - formatWeight(totals.gold18K)}
+                      -
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Gold 14K") - formatWeight(totals.gold14K)}
+                      -
                     </td>
                     <td className={tdClass}>
-                      {getItemWeight("Gold 10K") - formatWeight(totals.gold10K)}
+                      -
                     </td>
                     <td className={tdClass}>
-                      {getItemWeight("Gold 9K") - formatWeight(totals.gold9K)}
+                      -
                     </td>
 
                     <td className={tdClass}>

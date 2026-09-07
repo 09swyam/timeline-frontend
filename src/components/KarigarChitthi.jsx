@@ -37,18 +37,18 @@ const toDisplayDate = (date) => {
   });
 };
 
-// ---- Row ab TOP-LEVEL pe hai, component ke andar nahi ----
-const Row = ({ label, name, type = "text", readOnlyValue, editMode, value, onChange }) => {
+// ---- Field = ek single label+value block (no outer border, parent decides border) ----
+const Field = ({ label, name, type = "text", readOnlyValue, editMode, value, onChange }) => {
   const isReadOnly = readOnlyValue !== undefined;
 
   return (
-    <div className="flex border-b border-black last:border-b-0">
-      <div className="w-2/5 px-3 py-2 text-sm font-semibold border-r border-black bg-gray-50 print:bg-transparent">
+    <div className="flex flex-1 min-w-0">
+      <div className="w-[42%] px-2 py-1 text-[11px] font-semibold border-r border-black bg-gray-50 print:bg-transparent leading-tight flex items-center">
         {label}
       </div>
-      <div className="w-3/5 px-3 py-2 text-sm flex items-center min-h-[36px]">
+      <div className="w-[58%] px-2 py-1 text-[11px] flex items-center min-h-[26px] leading-tight">
         {isReadOnly ? (
-          <span>{readOnlyValue || "-"}</span>
+          <span className="truncate">{readOnlyValue || "-"}</span>
         ) : editMode ? (
           <input
             type={type}
@@ -56,7 +56,7 @@ const Row = ({ label, name, type = "text", readOnlyValue, editMode, value, onCha
             name={name}
             value={value}
             onChange={onChange}
-            className="w-full bg-transparent outline-none border-b border-dashed border-gray-400 focus:border-primary print:border-none"
+            className="w-full bg-transparent outline-none border-b border-dashed border-gray-400 focus:border-primary print:border-none text-[11px]"
           />
         ) : (
           <span>{type === "date" ? toDisplayDate(value) : value || "-"}</span>
@@ -65,6 +65,25 @@ const Row = ({ label, name, type = "text", readOnlyValue, editMode, value, onCha
     </div>
   );
 };
+
+// ---- Row = full width single Field with its own bottom border ----
+const Row = (props) => (
+  <div className="flex border-b border-black last:border-b-0">
+    <Field {...props} />
+  </div>
+);
+
+// ---- PairRow = do Fields side by side, beech me divider, ek hi bottom border ----
+const PairRow = ({ left, right }) => (
+  <div className="flex border-b border-black last:border-b-0">
+    <div className="w-1/2 border-r border-black flex">
+      <Field {...left} />
+    </div>
+    <div className="w-1/2 flex">
+      <Field {...right} />
+    </div>
+  </div>
+);
 
 const KarigarChitthi = () => {
   const { orderId } = useParams();
@@ -246,12 +265,17 @@ const KarigarChitthi = () => {
         <div className="alert alert-error mb-4 text-sm print:hidden">{error}</div>
       )}
 
-      <div id="chitthi-print-area" className="border-2 border-black bg-white text-black mx-auto">
-        <div className="text-center py-2 border-b-2 border-black">
-          <h2 className="text-lg font-bold tracking-wide">KARIGAR CHITTHI</h2>
-        </div>
+      {/* ---- Compact card, reference photo jaisa: left me info, right me khaali photo box ---- */}
+      <div
+        id="chitthi-print-area"
+        className="max-w-xl mx-auto border-2 border-black bg-white text-black flex"
+      >
+        {/* Left: info table */}
+        <div className="flex-1 min-w-0">
+          <div className="text-center py-1.5 border-b-2 border-black">
+            <h2 className="text-sm font-bold tracking-wide">KARIGAR CHITTHI</h2>
+          </div>
 
-        <div className="border-b border-black">
           <Row label="Order No." readOnlyValue={orderInfo.orderId} />
           <Row
             label="Karigar Name"
@@ -261,43 +285,63 @@ const KarigarChitthi = () => {
                 : karigarName || orderInfo.assignedKarigar || "Not Assigned"
             }
           />
-          <Row label="Item" readOnlyValue={orderInfo.productName} />
-          <Row label="Gold Type" readOnlyValue={orderInfo.goldType} />
-          <Row label="Gold Colour" readOnlyValue={orderInfo.goldColour} />
-          <Row label="Size" readOnlyValue={orderInfo.size} />
-          <Row label="Length" readOnlyValue={orderInfo.length} />
-        </div>
+          <PairRow
+            left={{ label: "Item", readOnlyValue: orderInfo.productName }}
+            right={{ label: "Gold Type", readOnlyValue: orderInfo.goldType }}
+          />
+          <PairRow
+            left={{ label: "Gold Colour", readOnlyValue: orderInfo.goldColour }}
+            right={{ label: "Size / Length", readOnlyValue: [orderInfo.size, orderInfo.length].filter(Boolean).join(" / ") }}
+          />
 
-        <div>
-          <Row label="Order Date" name="orderDate" type="date" editMode={editMode} value={chitthi.orderDate} onChange={handleChange} />
-          <Row label="Delivery Date" name="deliveryDate" type="date" editMode={editMode} value={chitthi.deliveryDate} onChange={handleChange} />
-          <Row label="Quantity" name="quantity" type="number" editMode={editMode} value={chitthi.quantity} onChange={handleChange} />
-          <Row label="Gross Weight (g)" name="grossWeight" type="number" editMode={editMode} value={chitthi.grossWeight} onChange={handleChange} />
-          <Row label="Natural Diamond Wt" name="naturalDiamondWeight" type="number" editMode={editMode} value={chitthi.naturalDiamondWeight} onChange={handleChange} />
-          <Row label="Lab Grown Diamond Wt" name="labGrownDiamondWeight" type="number" editMode={editMode} value={chitthi.labGrownDiamondWeight} onChange={handleChange} />
-          <Row label="Precious Stone Wt" name="preciousStoneWeight" type="number" editMode={editMode} value={chitthi.preciousStoneWeight} onChange={handleChange} />
-          <Row label="Semi Precious Stone Wt" name="semiPreciousStoneWeight" type="number" editMode={editMode} value={chitthi.semiPreciousStoneWeight} onChange={handleChange} />
-          <Row label="Gem Stone Wt" name="gemStoneWeight" type="number" editMode={editMode} value={chitthi.gemStoneWeight} onChange={handleChange} />
-          <Row label="Pearl Wt" name="pearlWeight" type="number" editMode={editMode} value={chitthi.pearlWeight} onChange={handleChange} />
+          <PairRow
+            left={{ label: "Order Date", name: "orderDate", type: "date", editMode, value: chitthi.orderDate, onChange: handleChange }}
+            right={{ label: "Delivery Date", name: "deliveryDate", type: "date", editMode, value: chitthi.deliveryDate, onChange: handleChange }}
+          />
+          <PairRow
+            left={{ label: "Quantity", name: "quantity", type: "number", editMode, value: chitthi.quantity, onChange: handleChange }}
+            right={{ label: "Gross Wt (g)", name: "grossWeight", type: "number", editMode, value: chitthi.grossWeight, onChange: handleChange }}
+          />
+          <PairRow
+            left={{ label: "Natural Dia. Wt", name: "naturalDiamondWeight", type: "number", editMode, value: chitthi.naturalDiamondWeight, onChange: handleChange }}
+            right={{ label: "Lab Grown Dia. Wt", name: "labGrownDiamondWeight", type: "number", editMode, value: chitthi.labGrownDiamondWeight, onChange: handleChange }}
+          />
+          <PairRow
+            left={{ label: "Precious Stone Wt", name: "preciousStoneWeight", type: "number", editMode, value: chitthi.preciousStoneWeight, onChange: handleChange }}
+            right={{ label: "Semi Precious Wt", name: "semiPreciousStoneWeight", type: "number", editMode, value: chitthi.semiPreciousStoneWeight, onChange: handleChange }}
+          />
+          <PairRow
+            left={{ label: "Gem Stone Wt", name: "gemStoneWeight", type: "number", editMode, value: chitthi.gemStoneWeight, onChange: handleChange }}
+            right={{ label: "Pearl Wt", name: "pearlWeight", type: "number", editMode, value: chitthi.pearlWeight, onChange: handleChange }}
+          />
           <Row label="Closure" name="closure" editMode={editMode} value={chitthi.closure} onChange={handleChange} />
+
+          <div className="border-t border-black">
+            <div className="px-2 py-1 text-[11px] font-semibold bg-gray-50 print:bg-transparent border-b border-black">
+              Remarks
+            </div>
+            <div className="px-2 py-1.5 text-[11px] min-h-[34px]">
+              {editMode ? (
+                <textarea
+                  name="remarks"
+                  value={chitthi.remarks}
+                  onChange={handleChange}
+                  rows={2}
+                  className="w-full bg-transparent outline-none resize-none text-[11px]"
+                />
+              ) : (
+                <span className="font-semibold text-red-600">{chitthi.remarks || "-"}</span>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="border-t border-black">
-          <div className="px-3 py-2 text-sm font-semibold bg-gray-50 print:bg-transparent border-b border-black">
-            Remarks
-          </div>
-          <div className="px-3 py-3 text-sm min-h-[50px]">
-            {editMode ? (
-              <textarea
-                name="remarks"
-                value={chitthi.remarks}
-                onChange={handleChange}
-                rows={2}
-                className="w-full bg-transparent outline-none resize-none"
-              />
-            ) : (
-              <span className="font-semibold text-red-600">{chitthi.remarks || "-"}</span>
-            )}
+        {/* Right: khaali box — print ke baad yaha haath se photo paste karo */}
+        <div className="w-[170px] shrink-0 border-l-2 border-black flex items-center justify-center p-1.5">
+          <div className="w-full h-full min-h-[260px] border border-dashed border-gray-400 print:border-black flex items-center justify-center text-center px-1">
+            <span className="text-[9px] text-gray-400 print:hidden leading-tight">
+              Reference Photo <br /> Paste Here
+            </span>
           </div>
         </div>
       </div>
@@ -306,7 +350,7 @@ const KarigarChitthi = () => {
         @media print {
           body * { visibility: hidden; }
           #chitthi-print-area, #chitthi-print-area * { visibility: visible; }
-          #chitthi-print-area { position: absolute; top: 0; left: 0; width: 100%; }
+          #chitthi-print-area { position: absolute; top: 0; left: 0; width: auto; }
         }
       `}</style>
     </div>
