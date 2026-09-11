@@ -299,6 +299,10 @@ const LabeledInput = ({
  * of alignment even though the breakdown rows themselves matched. HEADER_ROW_H
  * pins that first row to one shared height across all four columns so the
  * whole stack — header row included — lines up exactly.
+ *
+ * `EmptyRow` renders a blank slot of the SAME fixed height. It's used
+ * whenever a breakdown line is toggled off (see `showLabourBreakdown`
+ * below) so hiding a line never shifts the rows underneath it.
  * ------------------------------------------------------------------- */
 const ROW_H = "h-[15px]";
 // Tall enough for the product title to wrap onto three lines while still
@@ -345,6 +349,11 @@ const BreakdownAmount = ({ value }) => (
   </div>
 );
 
+// A blank placeholder that reserves exactly the same height as a
+// BreakdownLabel / BreakdownInput / BreakdownAmount row, used to keep
+// everything row-aligned when a particular breakdown line is hidden.
+const EmptyRow = () => <div className={ROW_H} />;
+
 const Invoice = () => {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
@@ -375,6 +384,13 @@ const Invoice = () => {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [saving, setSaving] = useState(false);
+
+  // Print-time toggle: when false, the Making/Labour breakdown line
+  // (its label in Description, its net-gold-weight figure in Gross Wt,
+  // and its ₹/g rate in Rate) is hidden from the printed invoice.
+  // The Taxable value figure for making/labour is left as-is either way,
+  // since it's needed for the row's math and total to make sense.
+  const [showLabourBreakdown, setShowLabourBreakdown] = useState(true);
 
   const applyOrderData = (orderData) => {
     setOrder(orderData);
@@ -1008,7 +1024,11 @@ const Invoice = () => {
                   <BreakdownLabel>Precious stone wt</BreakdownLabel>
                   <BreakdownLabel>Semi-precious stone wt</BreakdownLabel>
                   <BreakdownLabel>Pearl wt</BreakdownLabel>
-                  <BreakdownLabel>Making/Labour</BreakdownLabel>
+                  {showLabourBreakdown ? (
+                    <BreakdownLabel>Making/Labour</BreakdownLabel>
+                  ) : (
+                    <EmptyRow />
+                  )}
 
                   {/* Gold rate stays a self-contained label+input line,
                       same as the uploaded bill (other columns blank here). */}
@@ -1084,10 +1104,14 @@ const Invoice = () => {
                     unit="ct"
                     onChange={(e) => setPearlWeight(e.target.value)}
                   />
-                  <BreakdownInput
-                    value={netGoldWeightGrams.toFixed(3)}
-                    disabled
-                  />
+                  {showLabourBreakdown ? (
+                    <BreakdownInput
+                      value={netGoldWeightGrams.toFixed(3)}
+                      disabled
+                    />
+                  ) : (
+                    <EmptyRow />
+                  )}
                 </div>
               </td>
 
@@ -1137,11 +1161,15 @@ const Invoice = () => {
                     unit="₹/ct"
                     onChange={(e) => setPearlRate(e.target.value)}
                   />
-                  <BreakdownInput
-                    value={makingLabour}
-                    unit="₹/g"
-                    onChange={(e) => setMakingLabour(e.target.value)}
-                  />
+                  {showLabourBreakdown ? (
+                    <BreakdownInput
+                      value={makingLabour}
+                      unit="₹/g"
+                      onChange={(e) => setMakingLabour(e.target.value)}
+                    />
+                  ) : (
+                    <EmptyRow />
+                  )}
                 </div>
               </td>
 
@@ -1317,6 +1345,14 @@ const Invoice = () => {
 
       {/* Action buttons (hidden on print) */}
       <div className="no-print max-w-[210mm] mx-auto mt-4 flex items-center justify-end gap-3 px-2">
+        <label className="flex items-center gap-2 text-sm mr-2 select-none">
+          <input
+            type="checkbox"
+            checked={showLabourBreakdown}
+            onChange={(e) => setShowLabourBreakdown(e.target.checked)}
+          />
+          Show labour weight &amp; rate
+        </label>
         <button
           onClick={handlePrint}
           className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 transition"

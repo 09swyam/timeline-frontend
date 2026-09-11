@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import html2canvas from "html2canvas-pro";
+import jsPDF from "jspdf";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -92,6 +94,9 @@ const KarigarChitthi = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [editMode, setEditMode] = useState(true);
+  // Separate loading flag for "Save as PDF" so it doesn't disable/relabel
+  // the "Save Chitthi" button (which uses `saving`) while a PDF renders.
+  const [generatingPdf, setGeneratingPdf] = useState(false);
 
   const [orderInfo, setOrderInfo] = useState({
     orderId: "",
@@ -189,6 +194,15 @@ const KarigarChitthi = () => {
     fetchKarigar();
   }, [orderInfo.assignedKarigar]);
 
+  // The print header defaults to document.title ("Vite + React"). Give it
+  // a proper name in case the browser's "Headers and footers" print
+  // option is left on.
+  useEffect(() => {
+    if (orderInfo.orderId) {
+      document.title = `Karigar Chitthi ${orderInfo.orderId} - Nyamah Jewelry`;
+    }
+  }, [orderInfo.orderId]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setChitthi((prev) => ({ ...prev, [name]: value }));
@@ -232,6 +246,40 @@ const KarigarChitthi = () => {
 
   const handlePrint = () => window.print();
 
+  // Renders the chitthi card to a canvas, then drops that image into a
+  // single-page A4 PDF and triggers a direct file download — no browser
+  // print dialog involved.
+  const handleDownloadPdf = async () => {
+    const element = document.getElementById("chitthi-print-area");
+    if (!element) return;
+
+    setGeneratingPdf(true);
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2, // render at 2x for crisper text/lines in the PDF
+        useCORS: true,
+        backgroundColor: "#ffffff",
+      });
+      const imgData = canvas.toDataURL("image/png");
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`Karigar-Chitthi-${orderInfo.orderId || orderId}.pdf`);
+    } catch (err) {
+      console.error("PDF generation error:", err);
+      setError("Could not generate PDF.");
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -241,7 +289,7 @@ const KarigarChitthi = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-4">
+    <div id="chitthi-page-wrapper" className="max-w-3xl mx-auto p-4">
       <div className="flex justify-between items-center mb-4 print:hidden">
         <h1 className="text-2xl font-bold">Karigar Chitthi</h1>
 
@@ -257,6 +305,13 @@ const KarigarChitthi = () => {
           )}
           <button className="btn btn-secondary btn-sm" onClick={handlePrint}>
             Print
+          </button>
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={handleDownloadPdf}
+            disabled={generatingPdf}
+          >
+            {generatingPdf ? "Generating PDF..." : "Save as PDF"}
           </button>
         </div>
       </div>
@@ -347,10 +402,27 @@ const KarigarChitthi = () => {
       </div>
 
       <style>{`
+        @page { size: A4; margin: 0; }
         @media print {
+          html, body { background: white !important; margin: 0 !important; padding: 0 !important; }
+
+          #chitthi-page-wrapper {
+            min-height: 0 !important;
+            height: auto !important;
+          }
+
           body * { visibility: hidden; }
           #chitthi-print-area, #chitthi-print-area * { visibility: visible; }
-          #chitthi-print-area { position: absolute; top: 0; left: 0; width: auto; }
+          #chitthi-print-area {
+            position: absolute;
+            top: 10mm;
+            left: 10mm;
+            width: 190mm;
+            max-width: 190mm;
+            min-height: 0 !important;
+            height: auto !important;
+            margin: 0;
+          }
         }
       `}</style>
     </div>

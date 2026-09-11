@@ -224,7 +224,7 @@ const InventoryDisplay = () => {
       </div>
 
       {/* SEARCH */}
-      <div className="bg-white rounded-lg shadow-sm p-3 mb-4">
+      {/* <div className="bg-white rounded-lg shadow-sm p-3 mb-4">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -250,7 +250,7 @@ const InventoryDisplay = () => {
             Clear
           </button>
         </div>
-      </div>
+      </div> */}
 
       {/* SUMMARY */}
       <div className="bg-white rounded-lg shadow-sm p-3 mb-4">
@@ -310,7 +310,7 @@ const InventoryDisplay = () => {
 
                   <th className={`${thClass} min-w-[60px]`}>K</th>
 
-                  <th className={`${thClass} min-w-[90px]`}>Gross</th>
+                  <th className={`${thClass} min-w-[90px]`}>Gross Wt</th>
                   <th className={`${thClass} min-w-[90px]`}>Element Net Wt (Misslaneous)</th>
 
                   <th className={`${thClass} min-w-[100px]`}>Gold (99.50)</th>
@@ -321,15 +321,15 @@ const InventoryDisplay = () => {
                   <th className={`${thClass} min-w-[90px]`}>Gold 10K</th>
                   <th className={`${thClass} min-w-[90px]`}>Gold 9K</th>
 
-                  <th className={`${thClass} min-w-[100px]`}>Lab Diamond</th>
+                  <th className={`${thClass} min-w-[100px]`}>Lab Grown Diamonds</th>
 
                   <th className={`${thClass} min-w-[110px]`}>
-                    Natural Diamond
+                    Natural Diamonds
                   </th>
 
-                  <th className={`${thClass} min-w-[100px]`}>Precious Stone</th>
+                  <th className={`${thClass} min-w-[100px]`}>Precious Gemstones</th>
 
-                  <th className={`${thClass} min-w-[110px]`}>Semi Precious</th>
+                  <th className={`${thClass} min-w-[110px]`}>Semi-Precious Gemstones</th>
 
                   <th className={`${thClass} min-w-[80px]`}>Pearl</th>
 
@@ -587,19 +587,19 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>-</td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Lab Diamond").toFixed(3)}
+                      {getItemWeight("Lab Grown Diamond").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Natural Diamond").toFixed(3)}
+                      {getItemWeight("Natural Diamonds").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Precious Stone").toFixed(3)}
+                      {getItemWeight("Precious Gemstones").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Semi Precious Stone").toFixed(3)}
+                      {getItemWeight("Semi-Precious Gemstones").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>{getItemWeight("Pearl").toFixed(3)}</td>
@@ -655,25 +655,25 @@ const InventoryDisplay = () => {
 
                     <td className={tdClass}>
                       {(
-                        getItemWeight("Lab Diamond") -
+                        getItemWeight("Lab Grown Diamond") -
                         formatWeight(totals.labGrownDiamond)
                       ).toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
                       {(
-                        getItemWeight("Natural Diamond") -
+                        getItemWeight("Natural Diamonds") -
                         formatWeight(totals.naturalDiamond)
                       ).toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Precious Stone") -
+                      {getItemWeight("Precious Gemstones") -
                         formatWeight(totals.preciousStone)}
                     </td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Semi Precious Stone") -
+                      {getItemWeight("Semi-Precious Gemstones") -
                         formatWeight(totals.semiPreciousStone)}
                     </td>
 

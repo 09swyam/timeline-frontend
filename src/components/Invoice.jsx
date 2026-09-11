@@ -1,6 +1,8 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import html2canvas from "html2canvas-pro";
+import jsPDF from "jspdf";
 import nyamahLogo from "../utils/nyamah-logo.png";
 import sign from "../utils/sign.jpeg";
 
@@ -300,9 +302,9 @@ const LabeledInput = ({
  * pins that first row to one shared height across all four columns so the
  * whole stack — header row included — lines up exactly.
  *
- * `EmptyRow` renders a blank slot of the SAME fixed height. It's used
- * whenever a breakdown line is toggled off (see `showLabourBreakdown`
- * below) so hiding a line never shifts the rows underneath it.
+ * `EmptyRow` renders a blank slot of the SAME fixed height. Kept as a
+ * spare helper in case a single line ever needs to be hidden while
+ * others stay visible.
  * ------------------------------------------------------------------- */
 const ROW_H = "h-[15px]";
 // Tall enough for the product title to wrap onto three lines while still
@@ -384,13 +386,17 @@ const Invoice = () => {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [saving, setSaving] = useState(false);
+  // Separate loading flag for "Save as PDF" so it doesn't disable/relabel
+  // the Update/Complete buttons (which use `saving`) while a PDF renders.
+  const [generatingPdf, setGeneratingPdf] = useState(false);
 
-  // Print-time toggle: when false, the Making/Labour breakdown line
-  // (its label in Description, its net-gold-weight figure in Gross Wt,
-  // and its ₹/g rate in Rate) is hidden from the printed invoice.
-  // The Taxable value figure for making/labour is left as-is either way,
-  // since it's needed for the row's math and total to make sense.
-  const [showLabourBreakdown, setShowLabourBreakdown] = useState(true);
+  // Print-time toggle: when false, the ENTIRE line-item breakdown (net
+  // gold weight, every gem weight, making/labour, and the gold rate line
+  // — across the Description, Gross Wt, Rate, and Taxable value columns)
+  // is hidden from the printed invoice. Only the row-0 totals (product
+  // name, total gross weight, total rate, total taxable value) remain
+  // visible, since they still drive the final numbers.
+  const [showBreakdown, setShowBreakdown] = useState(true);
 
   const applyOrderData = (orderData) => {
     setOrder(orderData);
@@ -451,6 +457,16 @@ const Invoice = () => {
     fetchOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The browser's print header shows document.title, which otherwise
+  // defaults to "Vite + React". Give it a proper name so a stray title
+  // doesn't show up if headers/footers are left on in the print dialog.
+  useEffect(() => {
+    if (order) {
+      document.title = `Invoice ${invoiceNumber || order?._id || ""} - Nyamah Jewelry`;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order, invoiceNumber]);
 
   if (!order) {
     return (
@@ -636,6 +652,42 @@ const Invoice = () => {
     window.print();
   };
 
+  // Renders the invoice box to a canvas, then drops that image into a
+  // single-page A4 PDF and triggers a direct file download — no browser
+  // print dialog involved, so there's no "choose destination" step.
+  const handleDownloadPdf = async () => {
+    const element = document.getElementById("invoice-print-area");
+    if (!element) return;
+
+    setGeneratingPdf(true);
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2, // render at 2x for crisper text/lines in the PDF
+        useCORS: true,
+        backgroundColor: "#ffffff",
+      });
+      const imgData = canvas.toDataURL("image/png");
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(
+        `Invoice-${invoiceNumber || order?._id || orderId}.pdf`,
+      );
+    } catch (err) {
+      console.log(err);
+      showMessage("Could not generate PDF", "error");
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
+
   const handleCompleteOrder = async () => {
     try {
       setSaving(true);
@@ -660,12 +712,20 @@ const Invoice = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-200 py-8 print:bg-white print:py-0">
+    <div
+      id="invoice-page-wrapper"
+      className="min-h-screen bg-gray-200 py-8 print:bg-white print:py-0"
+    >
       <style>{`
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 0; }
   @media print {
     .no-print { display: none !important; }
-    body { background: white !important; }
+    html, body { background: white !important; margin: 0 !important; padding: 0 !important; }
+
+    #invoice-page-wrapper {
+      min-height: 0 !important;
+      height: auto !important;
+    }
 
     body * { visibility: hidden; }
 
@@ -673,9 +733,11 @@ const Invoice = () => {
 
     #invoice-print-area {
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
+      top: 10mm;
+      left: 10mm;
+      width: 190mm;
+      min-height: 0 !important;
+      height: auto !important;
       margin: 0;
       box-shadow: none !important;
       border: none !important;
@@ -1018,28 +1080,28 @@ const Invoice = () => {
                     {`${order.product?.description} (${order.product?.productName})`}
                   </div>
 
-                  <BreakdownLabel>{`Net gold weight (${karatLabel})`}</BreakdownLabel>
-                  <BreakdownLabel>Lab grown diamond wt</BreakdownLabel>
-                  <BreakdownLabel>Natural diamond wt</BreakdownLabel>
-                  <BreakdownLabel>Precious stone wt</BreakdownLabel>
-                  <BreakdownLabel>Semi-precious stone wt</BreakdownLabel>
-                  <BreakdownLabel>Pearl wt</BreakdownLabel>
-                  {showLabourBreakdown ? (
-                    <BreakdownLabel>Making/Labour</BreakdownLabel>
-                  ) : (
-                    <EmptyRow />
-                  )}
+                  {showBreakdown && (
+                    <>
+                      <BreakdownLabel>{`Net gold weight (${karatLabel})`}</BreakdownLabel>
+                      <BreakdownLabel>Lab grown diamond wt</BreakdownLabel>
+                      <BreakdownLabel>Natural diamond wt</BreakdownLabel>
+                      <BreakdownLabel>Precious stone wt</BreakdownLabel>
+                      <BreakdownLabel>Semi-precious stone wt</BreakdownLabel>
+                      <BreakdownLabel>Pearl wt</BreakdownLabel>
+                      <BreakdownLabel>Making/Labour</BreakdownLabel>
 
-                  {/* Gold rate stays a self-contained label+input line,
-                      same as the uploaded bill (other columns blank here). */}
-                  <div className="mt-1">
-                    <LabeledInput
-                      label="Gold rate (99.5)"
-                      unit="₹/g"
-                      value={goldRate}
-                      onChange={(e) => setGoldRate(e.target.value)}
-                    />
-                  </div>
+                      {/* Gold rate stays a self-contained label+input line,
+                          same as the uploaded bill (other columns blank here). */}
+                      <div className="mt-1">
+                        <LabeledInput
+                          label="Gold rate (99.5)"
+                          unit="₹/g"
+                          value={goldRate}
+                          onChange={(e) => setGoldRate(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </td>
 
@@ -1075,42 +1137,50 @@ const Invoice = () => {
                     value={grossWeight}
                     onChange={(e) => setGrossWeight(e.target.value)}
                   />
-                  <BreakdownInput
-                    value={netGoldWeightGrams.toFixed(3)}
-                    disabled
-                  />
-                  <BreakdownInput
-                    value={labGrownDiamondWeight}
-                    unit="ct"
-                    onChange={(e) => setLabGrownDiamondWeight(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={naturalDiamondWeight}
-                    unit="ct"
-                    onChange={(e) => setNaturalDiamondWeight(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={preciousStoneWeight}
-                    unit="ct"
-                    onChange={(e) => setPreciousStoneWeight(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={semiPreciousStoneWeight}
-                    unit="ct"
-                    onChange={(e) => setSemiPreciousStoneWeight(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={pearlWeight}
-                    unit="ct"
-                    onChange={(e) => setPearlWeight(e.target.value)}
-                  />
-                  {showLabourBreakdown ? (
-                    <BreakdownInput
-                      value={netGoldWeightGrams.toFixed(3)}
-                      disabled
-                    />
-                  ) : (
-                    <EmptyRow />
+                  {showBreakdown && (
+                    <>
+                      <BreakdownInput
+                        value={netGoldWeightGrams.toFixed(3)}
+                        disabled
+                      />
+                      <BreakdownInput
+                        value={labGrownDiamondWeight}
+                        unit="ct"
+                        onChange={(e) =>
+                          setLabGrownDiamondWeight(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={naturalDiamondWeight}
+                        unit="ct"
+                        onChange={(e) =>
+                          setNaturalDiamondWeight(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={preciousStoneWeight}
+                        unit="ct"
+                        onChange={(e) =>
+                          setPreciousStoneWeight(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={semiPreciousStoneWeight}
+                        unit="ct"
+                        onChange={(e) =>
+                          setSemiPreciousStoneWeight(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={pearlWeight}
+                        unit="ct"
+                        onChange={(e) => setPearlWeight(e.target.value)}
+                      />
+                      <BreakdownInput
+                        value={netGoldWeightGrams.toFixed(3)}
+                        disabled
+                      />
+                    </>
                   )}
                 </div>
               </td>
@@ -1130,45 +1200,49 @@ const Invoice = () => {
                   >
                     {taxableValue.toFixed(2)}
                   </div>
-                  <div className="flex gap-1.5">
-                    <BreakdownAmount
-                      value={(goldRate * purityFactor).toFixed(2)}
-                    />
-                    <p className="text-gray-500">₹/g</p>
-                  </div>
-                  <BreakdownInput
-                    value={labGrownDiamondRate}
-                    unit="₹/ct"
-                    onChange={(e) => setLabGrownDiamondRate(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={naturalDiamondRate}
-                    unit="₹/ct"
-                    onChange={(e) => setNaturalDiamondRate(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={preciousStoneRate}
-                    unit="₹/ct"
-                    onChange={(e) => setPreciousStoneRate(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={semiPreciousStoneRate}
-                    unit="₹/ct"
-                    onChange={(e) => setSemiPreciousStoneRate(e.target.value)}
-                  />
-                  <BreakdownInput
-                    value={pearlRate}
-                    unit="₹/ct"
-                    onChange={(e) => setPearlRate(e.target.value)}
-                  />
-                  {showLabourBreakdown ? (
-                    <BreakdownInput
-                      value={makingLabour}
-                      unit="₹/g"
-                      onChange={(e) => setMakingLabour(e.target.value)}
-                    />
-                  ) : (
-                    <EmptyRow />
+                  {showBreakdown && (
+                    <>
+                      <div className="flex gap-1.5">
+                        <BreakdownAmount
+                          value={(goldRate * purityFactor).toFixed(2)}
+                        />
+                        <p className="text-gray-500">₹/g</p>
+                      </div>
+                      <BreakdownInput
+                        value={labGrownDiamondRate}
+                        unit="₹/ct"
+                        onChange={(e) =>
+                          setLabGrownDiamondRate(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={naturalDiamondRate}
+                        unit="₹/ct"
+                        onChange={(e) => setNaturalDiamondRate(e.target.value)}
+                      />
+                      <BreakdownInput
+                        value={preciousStoneRate}
+                        unit="₹/ct"
+                        onChange={(e) => setPreciousStoneRate(e.target.value)}
+                      />
+                      <BreakdownInput
+                        value={semiPreciousStoneRate}
+                        unit="₹/ct"
+                        onChange={(e) =>
+                          setSemiPreciousStoneRate(e.target.value)
+                        }
+                      />
+                      <BreakdownInput
+                        value={pearlRate}
+                        unit="₹/ct"
+                        onChange={(e) => setPearlRate(e.target.value)}
+                      />
+                      <BreakdownInput
+                        value={makingLabour}
+                        unit="₹/g"
+                        onChange={(e) => setMakingLabour(e.target.value)}
+                      />
+                    </>
                   )}
                 </div>
               </td>
@@ -1184,13 +1258,27 @@ const Invoice = () => {
                   >
                     {taxableValue.toFixed(2)}
                   </div>
-                  <BreakdownAmount value={goldValue.toFixed(2)} />
-                  <BreakdownAmount value={labGrownDiamondValue.toFixed(2)} />
-                  <BreakdownAmount value={naturalDiamondValue.toFixed(2)} />
-                  <BreakdownAmount value={preciousStoneValue.toFixed(2)} />
-                  <BreakdownAmount value={semiPreciousStoneValue.toFixed(2)} />
-                  <BreakdownAmount value={pearlValue.toFixed(2)} />
-                  <BreakdownAmount value={makingLabourValue.toFixed(2)} />
+                  {showBreakdown && (
+                    <>
+                      <BreakdownAmount value={goldValue.toFixed(2)} />
+                      <BreakdownAmount
+                        value={labGrownDiamondValue.toFixed(2)}
+                      />
+                      <BreakdownAmount
+                        value={naturalDiamondValue.toFixed(2)}
+                      />
+                      <BreakdownAmount
+                        value={preciousStoneValue.toFixed(2)}
+                      />
+                      <BreakdownAmount
+                        value={semiPreciousStoneValue.toFixed(2)}
+                      />
+                      <BreakdownAmount value={pearlValue.toFixed(2)} />
+                      <BreakdownAmount
+                        value={makingLabourValue.toFixed(2)}
+                      />
+                    </>
+                  )}
                 </div>
               </td>
 
@@ -1348,16 +1436,23 @@ const Invoice = () => {
         <label className="flex items-center gap-2 text-sm mr-2 select-none">
           <input
             type="checkbox"
-            checked={showLabourBreakdown}
-            onChange={(e) => setShowLabourBreakdown(e.target.checked)}
+            checked={showBreakdown}
+            onChange={(e) => setShowBreakdown(e.target.checked)}
           />
-          Show labour weight &amp; rate
+          Show full breakdown
         </label>
         <button
           onClick={handlePrint}
           className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 transition"
         >
           Print Invoice
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={generatingPdf}
+          className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          {generatingPdf ? "Generating PDF..." : "Save as PDF"}
         </button>
         <button
           onClick={handleUpdate}

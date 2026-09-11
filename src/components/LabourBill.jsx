@@ -1,6 +1,8 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import html2canvas from "html2canvas-pro";
+import jsPDF from "jspdf";
 
 const GOLD_VALUE_FACTOR = {
   "18K": 76/99.5,
@@ -82,6 +84,9 @@ const LabourBill = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  // Separate loading flag for "Save as PDF" so it doesn't disable/relabel
+  // the "Save Labour Charge" button (which uses `saving`) while a PDF renders.
+  const [generatingPdf, setGeneratingPdf] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
 
@@ -139,6 +144,16 @@ const LabourBill = () => {
     fetchOrder();
   }, [orderId]);
 
+  // The print header defaults to document.title ("Vite + React"). Give it
+  // a proper name in case the browser's "Headers and footers" print
+  // option is left on.
+  useEffect(() => {
+    if (order) {
+      document.title = `Labour Bill ${order?.invoice?.[0]?.invoiceNumber || order?._id || ""} - Nyamah Jewelry`;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen">
@@ -169,17 +184,58 @@ const LabourBill = () => {
   const purityFactor = GOLD_VALUE_FACTOR[karatLabel] ?? 1;
   const pureGoldWeight = netGoldWt * purityFactor;
 
+  // Bill date is fixed to 4 days before the invoice date (falls back to
+  // the order's creation date, minus 4 days, if no invoice date exists).
   const billDate = inv.invoiceDate
     ? new Date(inv.invoiceDate)
     : order.createdAt
       ? new Date(order.createdAt)
       : null;
+  if (billDate) {
+    billDate.setDate(billDate.getDate() - 4);
+  }
   const billDateFormatted = billDate
     ? billDate.toLocaleDateString("en-GB").split("/").join("-")
     : "-";
 
   const handlePrint = () => {
     window.print();
+  };
+
+  // Renders the bill to a canvas, then drops that image into a
+  // single-page A4 PDF and triggers a direct file download — no browser
+  // print dialog involved.
+  const handleDownloadPdf = async () => {
+    const element = document.getElementById("labour-bill-print-area");
+    if (!element) return;
+
+    setGeneratingPdf(true);
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2, // render at 2x for crisper text/lines in the PDF
+        useCORS: true,
+        backgroundColor: "#ffffff",
+      });
+      const imgData = canvas.toDataURL("image/png");
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(
+        `Labour-Bill-${inv.invoiceNumber || order?._id || orderId}.pdf`,
+      );
+    } catch (err) {
+      console.log(err);
+      showMessage("Could not generate PDF", "error");
+    } finally {
+      setGeneratingPdf(false);
+    }
   };
 
   const handleSave = async () => {
@@ -204,19 +260,30 @@ const LabourBill = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-200 py-8 print:bg-white print:py-0">
+    <div
+      id="labour-bill-page-wrapper"
+      className="min-h-screen bg-gray-200 py-8 print:bg-white print:py-0"
+    >
       <style>{`
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 0; }
   @media print {
     .no-print { display: none !important; }
-    body { background: white !important; }
+    html, body { background: white !important; margin: 0 !important; padding: 0 !important; }
+
+    #labour-bill-page-wrapper {
+      min-height: 0 !important;
+      height: auto !important;
+    }
+
     body * { visibility: hidden; }
     #labour-bill-print-area, #labour-bill-print-area * { visibility: visible; }
     #labour-bill-print-area {
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
+      top: 10mm;
+      left: 10mm;
+      width: 190mm;
+      min-height: 0 !important;
+      height: auto !important;
       margin: 0;
       box-shadow: none !important;
       border: none !important;
@@ -262,6 +329,7 @@ const LabourBill = () => {
             <p>GST: 27AEIFS8563G1ZI</p>
           </div>
           <div>
+            <p className="font-bold">Bill No : {inv.invoiceNumber}</p>
             <p className="font-bold">Date : {billDateFormatted}</p>
           </div>
         </div>
@@ -419,7 +487,14 @@ const LabourBill = () => {
           onClick={handlePrint}
           className="btn btn-primary px-4 py-2 rounded-md"
         >
-          Print / Download PDF
+          Print Invoice
+        </button>
+        <button
+          onClick={handleDownloadPdf}
+          disabled={generatingPdf}
+          className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          {generatingPdf ? "Generating PDF..." : "Save as PDF"}
         </button>
       </div>
     </div>
