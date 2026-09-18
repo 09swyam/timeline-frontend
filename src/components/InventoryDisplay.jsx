@@ -118,8 +118,17 @@ const InventoryDisplay = () => {
     })}`;
   };
 
+  // Sort orders by invoice number (ascending). Orders without a valid
+  // invoice number fall back to 0 so they sort to the front rather than
+  // breaking the sort.
+  const sortedOrders = [...orders].sort((a, b) => {
+    const invA = Number(a.invoice?.[0]?.invoiceNumber) || 0;
+    const invB = Number(b.invoice?.[0]?.invoiceNumber) || 0;
+    return invA - invB;
+  });
+
   // Calculate totals
-  const totals = orders.reduce(
+  const totals = sortedOrders.reduce(
     (total, order) => {
       const invoice = order.invoice?.[0] || {};
 
@@ -264,7 +273,7 @@ const InventoryDisplay = () => {
 
           <div>
             <span className="text-gray-500">Completed Orders:</span>{" "}
-            <span className="font-semibold">{orders.length}</span>
+            <span className="font-semibold">{sortedOrders.length}</span>
           </div>
         </div>
       </div>
@@ -341,7 +350,7 @@ const InventoryDisplay = () => {
 
               {/* TABLE BODY */}
               <tbody>
-                {orders.length === 0 ? (
+                {sortedOrders.length === 0 ? (
                   <tr>
                     <td
                       colSpan={22}
@@ -352,7 +361,7 @@ const InventoryDisplay = () => {
                     </td>
                   </tr>
                 ) : (
-                  orders.map((order) => {
+                  sortedOrders.map((order) => {
                     const invoice = order.invoice?.[0] || {};
 
                     return (
@@ -496,7 +505,7 @@ const InventoryDisplay = () => {
               </tbody>
 
               {/* TOTAL */}
-              {orders.length > 0 && (
+              {sortedOrders.length > 0 && (
                 <tfoot className="sticky bottom-0 z-10">
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>

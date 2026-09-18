@@ -28,6 +28,8 @@ const OrderAdd = () => {
   const [goldColour, setGoldColour] = useState("");
   const [gemStoneType, setGemStoneType] = useState("");
   const [description, setDescription] = useState("");
+  const [state, setState] = useState("");
+  const [phoneLookupDone, setPhoneLookupDone] = useState(false);
 
   useEffect(() => {
     fetchKarigar();
@@ -42,6 +44,26 @@ const OrderAdd = () => {
     } catch (err) {
       console.log(err);
       alert("Unable to load karigars");
+    }
+  };
+
+  const handlePhoneBlur = async () => {
+    if (!phone) return;
+    try {
+      const res = await axios.get(
+        `${import.meta.env.VITE_API_URL}/customer/search`,
+        { params: { phone }, withCredentials: true },
+      );
+      if (res.data.found) {
+        const c = res.data.customer;
+        setName(c.name || "");
+        setalternatePhone(c.alternatePhone || "");
+        setPanNumber(c.panNumber || "");
+        setDeliveryAddress(c.deliveryAddress || "");
+        setState(c.state || "");
+      }
+    } catch (err) {
+      console.log(err);
     }
   };
 
@@ -60,6 +82,7 @@ const OrderAdd = () => {
             alternatePhone,
             panNumber,
             deliveryAddress,
+            state,
           },
           product: {
             productName,
@@ -117,11 +140,13 @@ const OrderAdd = () => {
                 className="input input-bordered w-full"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                onBlur={handlePhoneBlur}
                 required
               />
             </div>
+
             <div>
-              <label className="label">Alternate Phone Number *</label>
+              <label className="label">Alternate Phone Number </label>
               <input
                 type="text"
                 className="input input-bordered w-full"
@@ -136,6 +161,15 @@ const OrderAdd = () => {
                 className="input input-bordered w-full"
                 value={panNumber}
                 onChange={(e) => setPanNumber(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label">State</label>
+              <input
+                type="text"
+                className="input input-bordered w-full"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
               />
             </div>
             <div className="col-span-1 md:col-span-2 xl:col-span-3">
@@ -237,13 +271,13 @@ const OrderAdd = () => {
                 <option value="RUBY">RUBY</option>
                 <option value="SAPPHIRE">SAPPHIRE</option>
                 <option value="EMERALDS">EMERALDS</option>
-                <option value="SEMI PRECIOUS STONES">SEMI PRECIOUS STONES</option>
+                <option value="SEMI PRECIOUS STONES">
+                  SEMI PRECIOUS STONES
+                </option>
                 <option value="IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)">
                   IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)
                 </option>
-                <option value="LABOUR">
-                  LABOUR
-                </option>
+                <option value="LABOUR">LABOUR</option>
               </select>
             </div>
             <div>

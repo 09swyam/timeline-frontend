@@ -53,6 +53,12 @@ const OrderCard = ({ order }) => {
         <div className="divider my-1"></div>
 
         <div className="space-y-2 text-sm">
+          {order.invoice[0]?.invoiceNumber && (
+            <p>
+              <span className="font-semibold">Invoice Number :</span>{" "}
+              {order.invoice[0].invoiceNumber}
+            </p>
+          )}
           <p>
             <span className="font-semibold">Customer :</span>{" "}
             {order.customer.name}
@@ -116,7 +122,7 @@ const OrderCard = ({ order }) => {
               Get Invoice
             </button>
           )}
-          {order.completed === true && (
+          {(
             <button
               className="btn btn-primary btn-sm"
               onClick={() => navigate(`/labourBill/${order.orderId}`)}
@@ -124,7 +130,7 @@ const OrderCard = ({ order }) => {
               Create Labour Bill
             </button>
           )}
-          {order.completed === true && (
+          { (
             <button
               className="btn btn-primary btn-sm"
               onClick={() => navigate(`/materialIssue/${order.orderId}`)}

@@ -17,9 +17,9 @@ const GOLD_VALUE_FACTOR = {
 const GEM_HSN_CODES = {
   labGrown: "71049120",
   natural: "71023910",
-  precious: "",
-  semiPrecious: "",
-  pearl: "",
+  precious: "7103",
+  semiPrecious: "7103",
+  pearl: "7101",
 };
 
 const formatDate = (date) => {

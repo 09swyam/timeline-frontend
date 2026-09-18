@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useDispatch } from "react-redux";
 import { removeUser } from "../utils/userSlice";
+import NotificationBar from "./NotificationBar";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -91,6 +92,12 @@ const Header = () => {
                   DataBase
                 </Link>
               </li>
+              <li>
+                <Link to="/customer-stats">Customer Stats</Link>
+              </li>
+              <li>
+                <Link to="/karigar-stats">Karigar Stats</Link>
+              </li>
             </ul>
           </div>
         </div>
@@ -106,8 +113,9 @@ const Header = () => {
         </h1>
       </div>
 
-      {/* Avatar */}
-      <div className="flex-none">
+      {/* Notifications + Avatar */}
+      <div className="flex-none flex items-center gap-2">
+        <NotificationBar />
         <div className="dropdown dropdown-end">
           <div
             tabIndex={0}

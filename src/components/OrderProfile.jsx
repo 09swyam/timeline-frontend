@@ -31,6 +31,7 @@ const OrderProfile = () => {
   const [description, setDescription] = useState("");
   const [goldColour, setGoldColour] = useState("");
   const [gemStoneType, setGemStoneType] = useState("");
+  const [state, setState] = useState("");
 
   const fetchKarigarData = async (karigarId) => {
     try {
@@ -72,6 +73,7 @@ const OrderProfile = () => {
       setAlternatePhone(orderData.customer?.alternatePhone || "");
       setPanNumber(orderData.customer?.panNumber || "");
       setDeliveryAddress(orderData.customer?.deliveryAddress || "");
+      setState(orderData.customer?.state || "");
       setProductName(orderData.product?.productName || "");
       setLength(orderData.product?.length || "");
       setSize(orderData.product?.size || "");
@@ -120,6 +122,7 @@ const OrderProfile = () => {
             alternatePhone,
             panNumber,
             deliveryAddress,
+            state,
           },
         },
         {
@@ -131,6 +134,7 @@ const OrderProfile = () => {
       setAlternatePhone(res.data.order.customer.alternatePhone);
       setPanNumber(res.data.order.customer.panNumber);
       setDeliveryAddress(res.data.order.customer.deliveryAddress);
+      setState(res.data.order.customer.state || "");
       setCustomerMessage(res.data.message);
       setTimeout(() => {
         setCustomerMessage("");
@@ -381,6 +385,15 @@ const OrderProfile = () => {
                 className="input input-bordered w-full"
                 value={panNumber}
                 onChange={(e) => setPanNumber(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label">State</label>
+              <input
+                type="text"
+                className="input input-bordered w-full"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
               />
             </div>
             <div>

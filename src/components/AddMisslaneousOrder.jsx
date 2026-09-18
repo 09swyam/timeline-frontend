@@ -223,6 +223,26 @@ const AddMisslaneousOrder = () => {
     }
   };
 
+  const handlePhoneBlur = async () => {
+  if (!phone) return;
+  try {
+    const res = await axios.get(
+      `${import.meta.env.VITE_API_URL}/customer/search`,
+      { params: { phone }, withCredentials: true },
+    );
+    if (res.data.found) {
+      const c = res.data.customer;
+      setName(c.name || "");
+      setalternatePhone(c.alternatePhone || "");
+      setPanNumber(c.panNumber || "");
+      setDeliveryAddress(c.deliveryAddress || "");
+      if (c.state) handleStateChange(c.state); // customerState + stateCode dono auto set ho jayenge
+    }
+  } catch (err) {
+    console.log(err);
+  }
+};
+
   /* -----------------------------------------------------------------------
    * AUTO-DETECT: HSN Code from Product Description
    * ------------------------------------------------------------------- */
@@ -355,6 +375,7 @@ const AddMisslaneousOrder = () => {
             alternatePhone,
             panNumber,
             deliveryAddress,
+            state: invoice.customerState, 
           },
           product: {
             productName,
@@ -410,6 +431,7 @@ const AddMisslaneousOrder = () => {
                 className="input input-bordered w-full"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                onBlur={handlePhoneBlur}
                 required
               />
             </FormRow>
