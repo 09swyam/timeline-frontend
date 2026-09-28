@@ -122,27 +122,33 @@ const OrderCard = ({ order }) => {
               Get Invoice
             </button>
           )}
-          {(
+          {
             <button
               className="btn btn-primary btn-sm"
               onClick={() => navigate(`/labourBill/${order.orderId}`)}
             >
               Create Labour Bill
             </button>
-          )}
-          { (
+          }
+          {
             <button
               className="btn btn-primary btn-sm"
               onClick={() => navigate(`/materialIssue/${order.orderId}`)}
             >
               Material Issue Memo
             </button>
-          )}
+          }
           <button
             className="btn btn-primary btn-sm"
             onClick={() => navigate(`/karigarChitthi/${order.orderId}`)}
           >
             Karigar Chitthi
+          </button>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => navigate(`/labourBillAndMemo/${order.orderId}`)}
+          >
+            Labour Bill + Memo
           </button>
           <button
             className="btn btn-primary btn-sm"

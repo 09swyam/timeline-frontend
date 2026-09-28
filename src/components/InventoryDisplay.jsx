@@ -596,7 +596,7 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>-</td>
 
                     <td className={tdClass}>
-                      {getItemWeight("Lab Grown Diamond").toFixed(3)}
+                      {getItemWeight("Lab Grown Diamonds").toFixed(3)}
                     </td>
 
                     <td className={tdClass}>
@@ -664,7 +664,7 @@ const InventoryDisplay = () => {
 
                     <td className={tdClass}>
                       {(
-                        getItemWeight("Lab Grown Diamond") -
+                        getItemWeight("Lab Grown Diamonds") -
                         formatWeight(totals.labGrownDiamond)
                       ).toFixed(3)}
                     </td>

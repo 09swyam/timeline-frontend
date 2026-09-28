@@ -309,6 +309,9 @@ const Invoice = () => {
   const [saving, setSaving] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
 
+  // NEW: tracks the auto/manual "next invoice number" fetch state
+  const [fetchingInvoiceNo, setFetchingInvoiceNo] = useState(false);
+
   const [showBreakdown, setShowBreakdown] = useState(true);
 
   const applyOrderData = (orderData) => {
@@ -342,12 +345,39 @@ const Invoice = () => {
     setPreciousStoneRate(inv.preciousStoneRate || 0);
     setSemiPreciousStoneRate(inv.semiPreciousStoneRate || 0);
     setPearlRate(inv.pearlRate || 0);
+
+    return inv;
   };
 
   const showMessage = (text, type = "success") => {
     setMessage(text);
     setMessageType(type);
     setTimeout(() => setMessage(""), 2500);
+  };
+
+  // NEW: fetch the max invoice number used so far (across all orders) and
+  // set the field to max + 1. Field stays editable after this — user can
+  // still change it manually, and can click the ⟳ button to re-fetch.
+  const fetchNextInvoiceNumber = async ({ silent = false } = {}) => {
+    setFetchingInvoiceNo(true);
+    try {
+      const res = await axios.get(
+        `${import.meta.env.VITE_API_URL}/invoice/last-number`,
+        { withCredentials: true },
+      );
+      const next = res.data.nextInvoiceNumber;
+      setInvoiceNumber(next);
+      if (!silent) {
+        showMessage(`Fetched next invoice no: ${next}`, "success");
+      }
+    } catch (err) {
+      console.log(err);
+      if (!silent) {
+        showMessage("Could not fetch last invoice number", "error");
+      }
+    } finally {
+      setFetchingInvoiceNo(false);
+    }
   };
 
   const fetchOrder = async () => {
@@ -358,7 +388,14 @@ const Invoice = () => {
           withCredentials: true,
         },
       );
-      applyOrderData(res.data.order);
+      const inv = applyOrderData(res.data.order);
+
+      // Auto-detect: if this order/invoice doesn't already have an invoice
+      // number saved (i.e. it's a fresh invoice), auto-fetch the next one.
+      // If it already has a number (existing/saved invoice), leave it as is.
+      if (!inv?.invoiceNumber) {
+        fetchNextInvoiceNumber({ silent: true });
+      }
     } catch (err) {
       console.log(err);
     }
@@ -707,12 +744,23 @@ const Invoice = () => {
                 Invoice No.
               </td>
               <td className="border border-black px-2 py-1 w-1/4">
-                <input
-                  type="text"
-                  value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
-                  className={inputClass}
-                />
+                <span className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={invoiceNumber}
+                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                    className={`${inputClass} flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fetchNextInvoiceNumber()}
+                    disabled={fetchingInvoiceNo}
+                    title="Fetch next invoice number (max used so far + 1)"
+                    className="no-print shrink-0 text-[10px] leading-none px-1.5 py-1 border border-gray-400 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {fetchingInvoiceNo ? "..." : "⟳"}
+                  </button>
+                </span>
               </td>
               <td className="border border-black font-semibold px-2 py-1 w-1/4">
                 Mode of Transport
@@ -827,8 +875,8 @@ const Invoice = () => {
                         <p>
                           <b>PAN :</b> {order.customer?.panNumber || "-"}
                         </p>
-                        <p>
-                          <b>State :</b>{" "}
+                        <p className="flex items-center gap-1 whitespace-nowrap">
+                          <b>State :</b>
                           <input
                             type="text"
                             list="state-options"
@@ -839,7 +887,7 @@ const Invoice = () => {
                               const code = getStateCode(value);
                               if (code) setCustomerStateCode(code);
                             }}
-                            className={`${inputClass} inline w-auto`}
+                            className={`${inputClass} !w-28 shrink truncate`}
                           />
                           <datalist id="state-options">
                             {Object.keys(STATE_GST_CODES).map((s) => (
@@ -847,15 +895,15 @@ const Invoice = () => {
                             ))}
                           </datalist>
                         </p>
-                        <p>
-                          <b>State Code :</b>{" "}
+                        <p className="flex items-center gap-1 whitespace-nowrap">
+                          <b>State Code :</b>
                           <input
                             type="text"
                             value={customerStateCode}
                             onChange={(e) =>
                               setCustomerStateCode(e.target.value)
                             }
-                            className={`${inputClass} inline w-auto`}
+                            className={`${inputClass} !w-12 shrink-0`}
                           />
                         </p>
                         <p>
