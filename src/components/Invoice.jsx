@@ -1038,7 +1038,7 @@ const Invoice = () => {
                     className={`${HEADER_ROW_H} flex items-center text-[8px] font-medium leading-tight overflow-hidden line-clamp-2 break-words`}
                     title={`${order.product?.description} (${order.product?.productName})`}
                   >
-                    {`${order.product?.description} (${order.product?.productName})`}
+                    {`${order.product?.description?.toUpperCase()} (${order.product?.productName})`}
                   </div>
 
                   {showBreakdown && (
