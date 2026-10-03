@@ -214,6 +214,9 @@ const OrderAdd = () => {
                 <option value="LAB GROWN ROUGH DIAMOND">
                   LAB GROWN ROUGH DIAMOND
                 </option>
+                <option value="Synthetic Cut & Polished Stone">
+                  Synthetic Cut & Polished Stone
+                </option>
 
                 {/* Silver */}
                 <option value="JEWELLERY WITH FILIGREE WORK">

@@ -68,6 +68,7 @@ const getStateCode = (stateName) => {
 };
 
 const HSN_CODE_MAP = {
+  "Synthetic Cut & Polished Stone": "7104",
   "CUT & POLISHED DIAMOND": "71023910",
   "CUT & POLISHED LAB GROWN DIAMOND": "71049120",
   "ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)": "71042110",
@@ -108,7 +109,10 @@ const getHsnCode = (description) => {
   return match ? HSN_CODE_MAP[match] : "";
 };
 
+// NOTE: every entry must be UPPERCASE because the lookup below uppercases
+// the input before checking.
 const PURE_GEM_DIAMOND_DESCRIPTIONS = new Set([
+  "SYNTHETIC CUT & POLISHED STONE",
   "CUT & POLISHED DIAMOND",
   "CUT & POLISHED LAB GROWN DIAMOND",
   "TANZANITE",
@@ -309,7 +313,7 @@ const Invoice = () => {
   const [saving, setSaving] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
 
-  // NEW: tracks the auto/manual "next invoice number" fetch state
+  // tracks the auto/manual "next invoice number" fetch state
   const [fetchingInvoiceNo, setFetchingInvoiceNo] = useState(false);
 
   const [showBreakdown, setShowBreakdown] = useState(true);
@@ -355,7 +359,7 @@ const Invoice = () => {
     setTimeout(() => setMessage(""), 2500);
   };
 
-  // NEW: fetch the max invoice number used so far (across all orders) and
+  // Fetch the max invoice number used so far (across all orders) and
   // set the field to max + 1. Field stays editable after this — user can
   // still change it manually, and can click the ⟳ button to re-fetch.
   const fetchNextInvoiceNumber = async ({ silent = false } = {}) => {
@@ -481,8 +485,20 @@ const Invoice = () => {
     order.product?.description,
   );
   const specialGstRate = getSpecialGstRate(order.product?.description);
-  const totalGstRate =
-    specialGstRate !== null ? specialGstRate : isPureGemOrDiamond ? 1.5 : 3;
+
+  // HSN-based override (highest priority):
+  // HSN 7104 => 0.25% total
+  //   - Maharashtra (intra-state): CGST 0.125% + SGST 0.125%
+  //   - Other states (inter-state): IGST 0.25%
+  const isHsn7104 = String(hsnCode || "").trim() === "7104";
+
+  const totalGstRate = isHsn7104
+    ? 0.25
+    : specialGstRate !== null
+      ? specialGstRate
+      : isPureGemOrDiamond
+        ? 1.5
+        : 3;
   const cgstRate = isIntraState ? totalGstRate / 2 : 0;
   const sgstRate = isIntraState ? totalGstRate / 2 : 0;
   const igstRate = isIntraState ? 0 : totalGstRate;
@@ -1048,7 +1064,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* HSN Code — now vertically centered against the description's
+              {/* HSN Code — vertically centered against the description's
                   first line, matching the Rate/Taxable value columns */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
@@ -1063,7 +1079,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* Qty — same alignment fix */}
+              {/* Qty */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1077,7 +1093,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* Kt — same alignment fix */}
+              {/* Kt */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1139,7 +1155,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* Dia. Wt — same alignment fix */}
+              {/* Dia. Wt */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1225,7 +1241,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* CGST Rate — same alignment fix */}
+              {/* CGST Rate */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1233,7 +1249,7 @@ const Invoice = () => {
                   {cgstRate}%
                 </div>
               </td>
-              {/* CGST Amount — same alignment fix */}
+              {/* CGST Amount */}
               <td className="border border-black text-right align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
@@ -1241,7 +1257,7 @@ const Invoice = () => {
                   {cgstAmount.toFixed(2)}
                 </div>
               </td>
-              {/* SGST Rate — same alignment fix */}
+              {/* SGST Rate */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1249,7 +1265,7 @@ const Invoice = () => {
                   {sgstRate}%
                 </div>
               </td>
-              {/* SGST Amount — same alignment fix */}
+              {/* SGST Amount */}
               <td className="border border-black text-right align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
@@ -1257,7 +1273,7 @@ const Invoice = () => {
                   {sgstAmount.toFixed(2)}
                 </div>
               </td>
-              {/* IGST Rate — same alignment fix */}
+              {/* IGST Rate */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1265,7 +1281,7 @@ const Invoice = () => {
                   {igstRate}%
                 </div>
               </td>
-              {/* IGST Amount — same alignment fix */}
+              {/* IGST Amount */}
               <td className="border border-black text-right align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
