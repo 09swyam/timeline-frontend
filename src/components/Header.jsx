@@ -89,7 +89,7 @@ const Header = () => {
               </li>
               <li>
                 <Link to="/inventory-display" onClick={closeDrawer}>
-                  DataBase
+                  Database
                 </Link>
               </li>
               <li>

@@ -9,6 +9,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
+const API = import.meta.env.VITE_API_URL;
+
 // Vibrant, distinct color palette — cycles if more states than colors
 const COLORS = [
   "#6366f1", // indigo
@@ -64,6 +66,25 @@ const toDisplayDate = (date) => {
   });
 };
 
+// Popup me jo fields edit hongi
+const POPUP_FIELDS = [
+  ["name", "Customer Name"],
+  ["phone", "Phone"],
+  ["alternatePhone", "Alternate Phone"],
+  ["panNumber", "PAN Number"],
+  ["state", "State"],
+  ["deliveryAddress", "Delivery Address"],
+];
+
+const EMPTY_FORM = {
+  name: "",
+  phone: "",
+  alternatePhone: "",
+  panNumber: "",
+  state: "",
+  deliveryAddress: "",
+};
+
 const CustomerStats = () => {
   const navigate = useNavigate();
 
@@ -79,6 +100,14 @@ const CustomerStats = () => {
   const [customersError, setCustomersError] = useState("");
   const [search, setSearch] = useState("");
 
+  // Popup: customer ke latest order ka customer edit
+  const [selected, setSelected] = useState(null);
+  const [popupOrder, setPopupOrder] = useState(null);
+  const [popupLoading, setPopupLoading] = useState(false);
+  const [popupMessage, setPopupMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+
   useEffect(() => {
     fetchStats();
   }, []);
@@ -91,13 +120,12 @@ const CustomerStats = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const fetchStats = async () => {
+  const fetchStats = async (silent = false) => {
     try {
-      setLoading(true);
-      const res = await axios.get(
-        `${import.meta.env.VITE_API_URL}/customer/stats/state-wise`,
-        { withCredentials: true },
-      );
+      if (!silent) setLoading(true);
+      const res = await axios.get(`${API}/customer/stats/state-wise`, {
+        withCredentials: true,
+      });
       setStats(res.data.stats || []);
     } catch (err) {
       console.log(err);
@@ -110,13 +138,10 @@ const CustomerStats = () => {
   const fetchCustomers = async (searchTerm) => {
     try {
       setCustomersLoading(true);
-      const res = await axios.get(
-        `${import.meta.env.VITE_API_URL}/customer/unique`,
-        {
-          params: searchTerm ? { search: searchTerm } : {},
-          withCredentials: true,
-        },
-      );
+      const res = await axios.get(`${API}/customer/unique`, {
+        params: searchTerm ? { search: searchTerm } : {},
+        withCredentials: true,
+      });
       setCustomers(res.data.customers || []);
       setTotalUniqueCustomers(res.data.totalUniqueCustomers || 0);
       setCustomersError("");
@@ -125,6 +150,65 @@ const CustomerStats = () => {
       setCustomersError("Unable to load customer list");
     } finally {
       setCustomersLoading(false);
+    }
+  };
+
+  // Row click: latest order (orderIds[0]) fetch karke popup kholo
+  const openPopup = async (c) => {
+    const latestOrderId = c.orderIds?.[0];
+    if (!latestOrderId) return;
+
+    setSelected(c);
+    setPopupOrder(null);
+    setPopupMessage("");
+    setPopupLoading(true);
+
+    try {
+      const res = await axios.get(`${API}/order/${latestOrderId}`, {
+        withCredentials: true,
+      });
+      const o = res.data.order;
+      const cu = o.customer || {};
+      setPopupOrder(o);
+      setForm({
+        name: cu.name || "",
+        phone: cu.phone || "",
+        alternatePhone: cu.alternatePhone || "",
+        panNumber: cu.panNumber || "",
+        state: cu.state || "",
+        deliveryAddress: cu.deliveryAddress || "",
+      });
+    } catch (err) {
+      setPopupMessage(err.response?.data?.message || "Unable to load order");
+    } finally {
+      setPopupLoading(false);
+    }
+  };
+
+  const closePopup = () => {
+    setSelected(null);
+    setPopupOrder(null);
+    setPopupMessage("");
+  };
+
+  // Save: seedha us order me customer update (PATCH /order/:orderId)
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      const res = await axios.patch(
+        `${API}/order/${popupOrder.orderId}`,
+        { customer: { ...popupOrder.customer, ...form } },
+        { withCredentials: true },
+      );
+      setPopupOrder(res.data.order);
+      setPopupMessage("Customer details updated successfully.");
+      fetchCustomers(search); // list refresh
+      fetchStats(true); // state-wise chart refresh (bina spinner ke)
+      setTimeout(closePopup, 1200);
+    } catch (err) {
+      setPopupMessage(err.response?.data?.message || "Something went wrong");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -329,6 +413,7 @@ const CustomerStats = () => {
                 <tr
                   key={c.phone + c.orderIds[0]}
                   className="hover cursor-pointer"
+                  onClick={() => openPopup(c)}
                 >
                   <td className="font-medium">{c.name || "-"}</td>
                   <td>{c.phone || "No phone"}</td>
@@ -346,6 +431,99 @@ const CustomerStats = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Customer edit popup */}
+      {selected && (
+        <div className="modal modal-open">
+          <div className="modal-box w-11/12 max-w-3xl">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h3 className="font-bold text-xl">Customer Details</h3>
+                {popupOrder && (
+                  <p className="text-sm text-base-content/60">
+                    Latest order: {popupOrder.orderId} ·{" "}
+                    {popupOrder.product?.productName || "-"} ·{" "}
+                    {toDisplayDate(popupOrder.createdAt)}
+                  </p>
+                )}
+              </div>
+              <button
+                className="btn btn-sm btn-circle btn-ghost"
+                onClick={closePopup}
+              >
+                ✕
+              </button>
+            </div>
+
+            {popupLoading ? (
+              <div className="flex justify-center py-10">
+                <span className="loading loading-spinner loading-lg"></span>
+              </div>
+            ) : popupOrder ? (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {POPUP_FIELDS.map(([key, label]) => (
+                    <div
+                      key={key}
+                      className={
+                        key === "deliveryAddress" ? "md:col-span-2" : ""
+                      }
+                    >
+                      <label className="label">{label}</label>
+                      <input
+                        type="text"
+                        className="input input-bordered w-full"
+                        value={form[key]}
+                        onChange={(e) =>
+                          setForm({ ...form, [key]: e.target.value })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {popupMessage && (
+                  <div
+                    className={`alert mt-4 ${
+                      popupMessage.toLowerCase().includes("success")
+                        ? "alert-success"
+                        : "alert-error"
+                    }`}
+                  >
+                    <span>{popupMessage}</span>
+                  </div>
+                )}
+
+                <div className="modal-action">
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => navigate(`/orders/${popupOrder.orderId}`)}
+                  >
+                    Open Full Order
+                  </button>
+                  <button className="btn" onClick={closePopup}>
+                    Close
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    onClick={handleSave}
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "Save"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              popupMessage && (
+                <div className="alert alert-error">
+                  <span>{popupMessage}</span>
+                </div>
+              )
+            )}
+          </div>
+          <div className="modal-backdrop" onClick={closePopup}></div>
         </div>
       )}
     </div>
