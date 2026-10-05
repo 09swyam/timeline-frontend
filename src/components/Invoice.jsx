@@ -5,6 +5,11 @@ import html2canvas from "html2canvas-pro";
 import jsPDF from "jspdf";
 import nyamahLogo from "../utils/nyamah-logo.png";
 import sign from "../utils/sign.jpeg";
+import {
+  useHsnList,
+  findHsnByName,
+  findHsnByCode,
+} from "../utils/useHsnList";
 
 /* -------------------------------------------------------------------------
  * CONSTANTS
@@ -67,80 +72,8 @@ const getStateCode = (stateName) => {
   return match ? STATE_GST_CODES[match] : "";
 };
 
-const HSN_CODE_MAP = {
-  "Synthetic Cut & Polished Stone": "7104",
-  "CUT & POLISHED DIAMOND": "71023910",
-  "CUT & POLISHED LAB GROWN DIAMOND": "71049120",
-  "ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)": "71042110",
-  "NON INDUSTRIAL ROUGH DIAMOND": "71042120",
-  "LAB GROWN ROUGH DIAMOND": "71042900",
-  "JEWELLERY WITH FILIGREE WORK": "71131110",
-  "PLAIN SILVER JEWELLERY": "71131141",
-  "SILVER JEWELLERY STUDDED WITH PEARL": "71131142",
-  "SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131143",
-  "SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131144",
-  "SILVER JEWELLERY PARTS": "71131190",
-  "PLAIN GOLD JEWELLERY": "71131911",
-  "GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131913",
-  "GOLD JEWELLERY STUDDED WITH PEARLS": "71131912",
-  "GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131914",
-  "GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES": "71131915",
-  OTHERS: "71131919",
-  "PLATINUM JEWELLERY PLAIN": "71131921",
-  "PLATINUM JEWELLERY STUDDED WITH PEARLS": "71131922",
-  "PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND": "71131923",
-  "PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND": "71131924",
-  PARTS: "71131960",
-  TANZANITE: "71039952",
-  RUBY: "71039110",
-  SAPPHIRE: "71039120",
-  EMERALDS: "71039130",
-  "IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)": "71179010",
-  "SEMI PRECIOUS STONES": "71031029",
-  LABOUR: "998898",
-};
-
-const getHsnCode = (description) => {
-  if (!description) return "";
-  const normalized = description.trim().toUpperCase();
-  const match = Object.keys(HSN_CODE_MAP).find(
-    (d) => d.toUpperCase() === normalized,
-  );
-  return match ? HSN_CODE_MAP[match] : "";
-};
-
-// NOTE: every entry must be UPPERCASE because the lookup below uppercases
-// the input before checking.
-const PURE_GEM_DIAMOND_DESCRIPTIONS = new Set([
-  "SYNTHETIC CUT & POLISHED STONE",
-  "CUT & POLISHED DIAMOND",
-  "CUT & POLISHED LAB GROWN DIAMOND",
-  "TANZANITE",
-  "RUBY",
-  "SAPPHIRE",
-  "EMERALDS",
-]);
-
-const isPureGemOrDiamondDescription = (description) => {
-  if (!description) return false;
-  return PURE_GEM_DIAMOND_DESCRIPTIONS.has(description.trim().toUpperCase());
-};
-
-const GST_RATE_BY_DESCRIPTION = {
-  LABOUR: 5,
-  "SEMI PRECIOUS STONES": 0.25,
-};
-
-const getSpecialGstRate = (description) => {
-  if (!description) return null;
-  const normalized = description.trim().toUpperCase();
-  return Object.prototype.hasOwnProperty.call(
-    GST_RATE_BY_DESCRIPTION,
-    normalized,
-  )
-    ? GST_RATE_BY_DESCRIPTION[normalized]
-    : null;
-};
+// NOTE: HSN codes + GST rates now come from the database (/hsn API).
+// See utils/useHsnList.js
 
 const numberToWords = (num) => {
   if (num === null || num === undefined || isNaN(num)) return "-";
@@ -241,12 +174,6 @@ const LabeledInput = ({
 
 const ROW_H = "h-[15px]";
 const HEADER_ROW_H = "h-[32px]";
-const clampStyle = {
-  display: "-webkit-box",
-  WebkitLineClamp: 3,
-  WebkitBoxOrient: "vertical",
-  overflow: "hidden",
-};
 
 const BreakdownLabel = ({ children }) => (
   <div className={`${ROW_H} flex items-center text-[8px] whitespace-nowrap`}>
@@ -254,10 +181,6 @@ const BreakdownLabel = ({ children }) => (
   </div>
 );
 
-// Widened from 45px -> 54px: html2canvas's manual CSS renderer was
-// mis-measuring longer computed values (e.g. "10.954") and clipping them
-// even though they fit fine on screen/print. Extra width + the
-// foreignObjectRendering fix below together resolve it.
 const BreakdownInput = ({ value, onChange, unit, disabled = false }) => (
   <div className={`${ROW_H} flex items-center justify-end gap-1`}>
     <input
@@ -279,10 +202,11 @@ const BreakdownAmount = ({ value }) => (
   </div>
 );
 
-const EmptyRow = () => <div className={ROW_H} />;
-
 const Invoice = () => {
   const { orderId } = useParams();
+  // true = include inactive HSN entries so old invoices still get correct GST
+  const hsnList = useHsnList(true);
+
   const [order, setOrder] = useState(null);
   const [invoiceId, setInvoiceId] = useState(null);
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -335,7 +259,9 @@ const Invoice = () => {
     );
     setCustomerGSTIN(inv.customerGSTIN || "");
     setGoldRate(inv.goldRate || 0);
-    setHsnCode(getHsnCode(orderData.product?.description) || inv.hsnCode || "");
+    // HSN code: saved value first; the effect below overrides it with the
+    // code of the order's description once the HSN list has loaded.
+    setHsnCode(inv.hsnCode || "");
     setQuantity(inv.quantity ?? 1);
     setGrossWeight(inv.grossWeight || 0);
     setLabGrownDiamondWeight(inv.labGrownDiamondWeight || 0);
@@ -360,8 +286,7 @@ const Invoice = () => {
   };
 
   // Fetch the max invoice number used so far (across all orders) and
-  // set the field to max + 1. Field stays editable after this — user can
-  // still change it manually, and can click the ⟳ button to re-fetch.
+  // set the field to max + 1. Field stays editable after this.
   const fetchNextInvoiceNumber = async ({ silent = false } = {}) => {
     setFetchingInvoiceNo(true);
     try {
@@ -394,9 +319,7 @@ const Invoice = () => {
       );
       const inv = applyOrderData(res.data.order);
 
-      // Auto-detect: if this order/invoice doesn't already have an invoice
-      // number saved (i.e. it's a fresh invoice), auto-fetch the next one.
-      // If it already has a number (existing/saved invoice), leave it as is.
+      // If this invoice doesn't have a number yet, auto-fetch the next one.
       if (!inv?.invoiceNumber) {
         fetchNextInvoiceNumber({ silent: true });
       }
@@ -417,6 +340,14 @@ const Invoice = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order, invoiceNumber]);
 
+  // Set HSN code from the order's product description (from DB list).
+  // Must stay ABOVE the `if (!order) return` early return (hooks rule).
+  useEffect(() => {
+    if (!order || !hsnList.length) return;
+    const entry = findHsnByName(hsnList, order.product?.description);
+    if (entry) setHsnCode(entry.code);
+  }, [order, hsnList]);
+
   if (!order) {
     return (
       <div className="flex justify-center items-center h-screen">
@@ -424,6 +355,9 @@ const Invoice = () => {
       </div>
     );
   }
+
+  // Block save/print/PDF until HSN list is loaded (otherwise GST falls back to 3%)
+  const hsnReady = hsnList.length > 0;
 
   const goldTypeRaw = (order.product?.goldType || "").toString().trim();
   const goldTypeNormalized = goldTypeRaw.toUpperCase();
@@ -481,24 +415,16 @@ const Invoice = () => {
   const taxableValue = goldValue + gemstoneValueTotal + makingLabourValue;
   const isIntraState =
     (customerState || "").trim().toLowerCase() === "maharashtra";
-  const isPureGemOrDiamond = isPureGemOrDiamondDescription(
-    order.product?.description,
-  );
-  const specialGstRate = getSpecialGstRate(order.product?.description);
 
-  // HSN-based override (highest priority):
-  // HSN 7104 => 0.25% total
-  //   - Maharashtra (intra-state): CGST 0.125% + SGST 0.125%
-  //   - Other states (inter-state): IGST 0.25%
-  const isHsn7104 = String(hsnCode || "").trim() === "7104";
+  // GST rate comes from the HSN table:
+  // 1) entry matching the HSN code currently on the invoice
+  // 2) else entry matching the order's product description
+  // 3) else default 3%
+  const hsnEntry =
+    findHsnByCode(hsnList, hsnCode) ||
+    findHsnByName(hsnList, order.product?.description);
+  const totalGstRate = hsnEntry ? hsnEntry.gstRate : 3;
 
-  const totalGstRate = isHsn7104
-    ? 0.25
-    : specialGstRate !== null
-      ? specialGstRate
-      : isPureGemOrDiamond
-        ? 1.5
-        : 3;
   const cgstRate = isIntraState ? totalGstRate / 2 : 0;
   const sgstRate = isIntraState ? totalGstRate / 2 : 0;
   const igstRate = isIntraState ? 0 : totalGstRate;
@@ -576,19 +502,9 @@ const Invoice = () => {
     window.print();
   };
 
-  // html2canvas has two known problems here:
-  //   1. Its default renderer mis-measures <input> text (especially
-  //      narrow, right-aligned numeric fields) and silently clips
-  //      characters even though the value displays correctly on screen.
-  //   2. foreignObjectRendering (an earlier attempted fix for #1) instead
-  //      clips the WHOLE capture down to whatever fits in the current
-  //      browser window width, cutting off most of a wide (210mm) page.
-  //
-  // The robust fix sidesteps both: clone the invoice off-screen, swap
-  // every <input> in the clone for a plain <span> showing its current
-  // value (spans have no measurement quirks), capture the clone with the
-  // DEFAULT renderer (no foreignObjectRendering, so no window clipping),
-  // then discard the clone. The visible page is never touched.
+  // Clone the invoice off-screen, swap every <input> for a <span> with its
+  // current value (avoids html2canvas input-clipping), capture with the
+  // default renderer, then discard the clone.
   const handleDownloadPdf = async () => {
     const original = document.getElementById("invoice-print-area");
     if (!original) return;
@@ -600,8 +516,6 @@ const Invoice = () => {
       clone.querySelectorAll("input").forEach((input) => {
         const span = document.createElement("span");
         span.textContent = input.value;
-        // keep layout/alignment classes, drop input-only styling that
-        // doesn't apply to a span (borders, outline, cursor, etc.)
         span.className = input.className
           .split(" ")
           .filter(
@@ -622,7 +536,6 @@ const Invoice = () => {
         input.replaceWith(span);
       });
 
-      // render off-screen so it never disturbs the visible page
       clone.style.position = "fixed";
       clone.style.top = "0";
       clone.style.left = "-99999px";
@@ -652,29 +565,6 @@ const Invoice = () => {
     } finally {
       if (clone) document.body.removeChild(clone);
       setGeneratingPdf(false);
-    }
-  };
-
-  const handleCompleteOrder = async () => {
-    try {
-      setSaving(true);
-
-      const res = await axios.patch(
-        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
-        { completed: true },
-        { withCredentials: true },
-      );
-
-      applyOrderData(res.data.order);
-
-      showMessage("Order marked as completed.", "success");
-    } catch (err) {
-      showMessage(
-        err.response?.data?.message || "Something went wrong.",
-        "error",
-      );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -1064,8 +954,7 @@ const Invoice = () => {
                 </div>
               </td>
 
-              {/* HSN Code — vertically centered against the description's
-                  first line, matching the Rate/Taxable value columns */}
+              {/* HSN Code */}
               <td className="border border-black text-center align-top px-1 py-1">
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-center`}
@@ -1428,31 +1317,25 @@ const Invoice = () => {
         </label>
         <button
           onClick={handlePrint}
+          disabled={!hsnReady}
           className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 transition"
         >
           Print Invoice
         </button>
         <button
           onClick={handleDownloadPdf}
-          disabled={generatingPdf}
+          disabled={generatingPdf || !hsnReady}
           className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition"
         >
           {generatingPdf ? "Generating PDF..." : "Save as PDF"}
         </button>
         <button
           onClick={handleUpdate}
-          disabled={saving}
+          disabled={saving || !hsnReady}
           className="btn btn-primary px-4 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
         >
           {saving ? "Saving..." : "Update Details"}
         </button>
-        {/* <button
-          onClick={handleCompleteOrder}
-          disabled={saving || order.completed}
-          className="px-4 py-2 rounded-md bg-green-600 text-white"
-        >
-          {order.completed ? "Order Completed" : "Mark Order Completed"}
-        </button> */}
       </div>
     </div>
   );

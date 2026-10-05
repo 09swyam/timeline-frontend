@@ -83,6 +83,11 @@ const Header = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/hsn" onClick={closeDrawer}>
+                  HSN Manager
+                </Link>
+              </li>
+              <li>
                 <Link to="/inventory" onClick={closeDrawer}>
                   Inventory
                 </Link>

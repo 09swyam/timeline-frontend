@@ -25,6 +25,7 @@ import KarigarChitthi from "./components/KarigarChitthi";
 import CustomerStats from "./components/CustomerStats";
 import KarigarStats from "./components/KarigarStats";
 import LabourBillAndMemo from "./components/Labourbillandmemo";
+import HsnManager from "./components/HsnManager";
 
 function App() {
   return (
@@ -67,6 +68,7 @@ function App() {
             <Route path="/customer-stats" element={<CustomerStats />} />
             <Route path="/karigar-stats" element={<KarigarStats />} />
             <Route path="/labourBillAndMemo/:orderId" element={<LabourBillAndMemo />} />
+            <Route path="/hsn" element={<HsnManager />} />
           </Route>
         </Routes>
       </BrowserRouter>

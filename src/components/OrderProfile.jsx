@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useHsnList } from "../utils/useHsnList";
 
 const OrderProfile = () => {
   const { orderId } = useParams();
@@ -32,6 +33,7 @@ const OrderProfile = () => {
   const [goldColour, setGoldColour] = useState("");
   const [gemStoneType, setGemStoneType] = useState("");
   const [state, setState] = useState("");
+  const hsnList = useHsnList();
 
   const fetchKarigarData = async (karigarId) => {
     try {
@@ -439,83 +441,11 @@ const OrderProfile = () => {
                 onChange={(e) => setDescription(e.target.value)}
               >
                 <option value="">Select</option>
-
-                {/* Diamond */}
-                <option value="CUT & POLISHED DIAMOND">
-                  CUT &amp; POLISHED DIAMOND
-                </option>
-                <option value="CUT & POLISHED LAB GROWN DIAMOND">
-                  CUT &amp; POLISHED LAB GROWN DIAMOND
-                </option>
-                <option value="ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)">
-                  ROUGH DIAMOND (UNWORKED OR SIMPLY SAWN INDUSTRIAL DIAMOND)
-                </option>
-                <option value="NON INDUSTRIAL ROUGH DIAMOND">
-                  NON INDUSTRIAL ROUGH DIAMOND
-                </option>
-                <option value="LAB GROWN ROUGH DIAMOND">
-                  LAB GROWN ROUGH DIAMOND
-                </option>
-
-                {/* Silver */}
-                <option value="JEWELLERY WITH FILIGREE WORK">
-                  JEWELLERY WITH FILIGREE WORK
-                </option>
-                <option value="PLAIN SILVER JEWELLERY">
-                  PLAIN SILVER JEWELLERY
-                </option>
-                <option value="SILVER JEWELLERY STUDDED WITH PEARL">
-                  SILVER JEWELLERY STUDDED WITH PEARL
-                </option>
-                <option value="SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND">
-                  SILVER JEWELLERY STUDDED WITH NATURAL DIAMOND
-                </option>
-                <option value="SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
-                  SILVER JEWELLERY STUDDED WITH LAB GROWN DIAMOND
-                </option>
-                <option value="SILVER JEWELLERY PARTS">
-                  SILVER JEWELLERY PARTS
-                </option>
-
-                {/* Gold */}
-                <option value="PLAIN GOLD JEWELLERY">
-                  PLAIN GOLD JEWELLERY
-                </option>
-                <option value="GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND">
-                  GOLD JEWELLERY STUDDED WITH NATURAL DIAMOND
-                </option>
-                <option value="GOLD JEWELLERY STUDDED WITH PEARLS">
-                  GOLD JEWELLERY STUDDED WITH PEARLS
-                </option>
-                <option value="GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
-                  GOLD JEWELLERY STUDDED WITH LAB GROWN DIAMOND
-                </option>
-                <option value="GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES">
-                  GOLD JEWELLERY STUDDED WITH PRECIOUS AND SEMI PRECIOUS STONES
-                </option>
-                <option value="OTHERS">OTHERS</option>
-
-                {/* Platinum */}
-                <option value="PLATINUM JEWELLERY PLAIN">
-                  PLATINUM JEWELLERY PLAIN
-                </option>
-                <option value="PLATINUM JEWELLERY STUDDED WITH PEARLS">
-                  PLATINUM JEWELLERY STUDDED WITH PEARLS
-                </option>
-                <option value="PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND">
-                  PLATINUM JEWELLERY STUDDED WITH NATURAL DIAMOND
-                </option>
-                <option value="PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND">
-                  PLATINUM JEWELLERY STUDDED WITH LAB GROWN DIAMOND
-                </option>
-                <option value="PARTS">PARTS</option>
-                <option value="TANZANITE">TANZANITE</option>
-                <option value="RUBY">RUBY</option>
-                <option value="SAPPHIRE">SAPPHIRE</option>
-                <option value="EMERALDS">EMERALDS</option>
-                <option value="IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)">
-                  IMITATION JEWELLERY (IMITATION PEARL OR SYN STN)
-                </option>
+                {hsnList.map((h) => (
+                  <option key={h._id} value={h.name}>
+                    {h.name}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
