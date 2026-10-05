@@ -106,7 +106,6 @@ const HsnManager = () => {
                 </td>
                 <td className="flex gap-2">
                   <button className="btn btn-sm" onClick={() => edit(h)}>Edit</button>
-                  <button className="btn btn-sm btn-error" onClick={() => remove(h)}>Delete</button>
                 </td>
               </tr>
             ))}
