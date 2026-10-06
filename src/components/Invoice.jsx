@@ -513,6 +513,7 @@ const Invoice = () => {
     let clone;
     try {
       clone = original.cloneNode(true);
+      clone.querySelectorAll(".no-print").forEach((el) => el.remove()); 
       clone.querySelectorAll("input").forEach((input) => {
         const span = document.createElement("span");
         span.textContent = input.value;
@@ -558,7 +559,7 @@ const Invoice = () => {
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
 
       pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`${order.customer?.name}(${order.product?.productName}).pdf`);
+      pdf.save(`${order.customer?.name} (${order.product?.productName}).pdf`);
     } catch (err) {
       console.log(err);
       showMessage("Could not generate PDF", "error");

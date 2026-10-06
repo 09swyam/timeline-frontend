@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 
 const InventoryDisplay = () => {
   const currentYear = new Date().getFullYear();
@@ -172,19 +173,182 @@ const InventoryDisplay = () => {
   );
 
   const getItemWeight = (itemName) => {
-  const item = inventorylist.find(
-    (item) =>
-      item.itemName.toLowerCase() === itemName.toLowerCase()
-  );
+    const item = inventorylist.find(
+      (item) => item.itemName.toLowerCase() === itemName.toLowerCase(),
+    );
 
-  if (!item) return 0;
+    if (!item) return 0;
 
-  return item.purchaseDetails?.reduce(
-    (total, purchase) =>
-      total + Number(purchase.quantity || 0),
-    0
-  ) || 0;
-};
+    return (
+      item.purchaseDetails?.reduce(
+        (total, purchase) => total + Number(purchase.quantity || 0),
+        0,
+      ) || 0
+    );
+  };
+
+  // ---------- EXCEL DOWNLOAD ----------
+  const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+  const pureGold = (g18, g14, g10, g9) =>
+    (g18 || 0) * (76 / 99.5) +
+    (g14 || 0) * (58.5 / 99.5) +
+    (g10 || 0) * (41.7 / 99.5) +
+    (g9 || 0) * (38 / 99.5);
+
+  const handleDownloadExcel = () => {
+    if (sortedOrders.length === 0) {
+      alert("No data to download");
+      return;
+    }
+
+    const headers = [
+      "Invoice No.",
+      "Date",
+      "Customer",
+      "PAN No.",
+      "GSTIN",
+      "Address",
+      "Place Of Supply",
+      "State Code",
+      "Description",
+      "HSN",
+      "Q",
+      "K",
+      "Gross Wt",
+      "Element Net Wt (Misslaneous)",
+      "Gold (99.50)",
+      "Gold 18K",
+      "Gold 14K",
+      "Gold 10K",
+      "Gold 9K",
+      "Lab Grown Diamonds",
+      "Natural Diamonds",
+      "Precious Gemstones",
+      "Semi-Precious Gemstones",
+      "Pearl",
+      "Rate",
+      "Amount",
+    ];
+
+    const rows = sortedOrders.map((order) => {
+      const inv = order.invoice?.[0] || {};
+      const misc = order.misslaneous;
+
+      return [
+        inv.invoiceNumber ?? "",
+        formatDate(inv.invoiceDate),
+        order.customer?.name || "",
+        order.customer?.panNumber || "",
+        inv.customerGSTIN || "Unregistered",
+        order.customer?.deliveryAddress || "",
+        inv.customerState || "",
+        inv.customerStateCode || "",
+        `${order.product?.description || ""} ( ${order.product?.productName || ""} )`,
+        inv.hsnCode || "",
+        inv.quantity ?? "",
+        !misc ? order.product?.goldType || "" : "",
+        round3(inv.grossWeight),
+        misc ? `${inv.element || ""} (${inv.netGoldWt ?? ""})` : "",
+        !misc
+          ? round3(
+              pureGold(
+                inv.goldWeight18K,
+                inv.goldWeight14K,
+                inv.goldWeight10K,
+                inv.goldWeight9K,
+              ),
+            )
+          : "",
+        !misc ? round3(inv.goldWeight18K) : "",
+        !misc ? round3(inv.goldWeight14K) : "",
+        !misc ? round3(inv.goldWeight10K) : "",
+        !misc ? round3(inv.goldWeight9K) : "",
+        round3(inv.labGrownDiamondWeight),
+        round3(inv.naturalDiamondWeight),
+        round3(inv.preciousStoneWeight),
+        round3(inv.semiPreciousStoneWeight),
+        round3(inv.pearlWeight),
+        round2(order.totalAmount),
+        round2(order.totalAmount * 1.03),
+      ];
+    });
+
+    const totalPure = pureGold(
+      totals.gold18K,
+      totals.gold14K,
+      totals.gold10K,
+      totals.gold9K,
+    );
+    const blanks = (n) => Array(n).fill("");
+
+    const totalRow = [
+      "TOTAL",
+      ...blanks(11),
+      round3(totals.grossWeight),
+      "",
+      round3(totalPure),
+      round3(totals.gold18K),
+      round3(totals.gold14K),
+      round3(totals.gold10K),
+      round3(totals.gold9K),
+      round3(totals.labGrownDiamond),
+      round3(totals.naturalDiamond),
+      round3(totals.preciousStone),
+      round3(totals.semiPreciousStone),
+      round3(totals.pearl),
+      round2(totals.amount),
+      round2(totals.amount * 1.03),
+    ];
+
+    const currentRow = [
+      "CURRENT INVENTORY",
+      ...blanks(13),
+      round3(getItemWeight("Gold 99.50")),
+      ...blanks(4),
+      round3(getItemWeight("Lab Grown Diamonds")),
+      round3(getItemWeight("Natural Diamonds")),
+      round3(getItemWeight("Precious Gemstones")),
+      round3(getItemWeight("Semi-Precious Gemstones")),
+      round3(getItemWeight("Pearl")),
+      "",
+      "",
+    ];
+
+    const leftRow = [
+      "INVENTORY LEFT",
+      ...blanks(13),
+      round3(getItemWeight("Gold 99.50") - totalPure),
+      ...blanks(4),
+      round3(getItemWeight("Lab Grown Diamonds") - totals.labGrownDiamond),
+      round3(getItemWeight("Natural Diamonds") - totals.naturalDiamond),
+      round3(getItemWeight("Precious Gemstones") - totals.preciousStone),
+      round3(
+        getItemWeight("Semi-Precious Gemstones") - totals.semiPreciousStone,
+      ),
+      round3(getItemWeight("Pearl") - totals.pearl),
+      "",
+      "",
+    ];
+
+    const sheet = XLSX.utils.aoa_to_sheet([
+      headers,
+      ...rows,
+      totalRow,
+      currentRow,
+      leftRow,
+    ]);
+
+    // column widths
+    sheet["!cols"] = headers.map((h, i) => ({
+      wch: [2, 5, 8].includes(i) ? 30 : Math.max(12, h.length + 2),
+    }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "Inventory");
+    XLSX.writeFile(wb, `Inventory_${formatFinancialYear(financialYear)}.xlsx`);
+  };
 
   // Clear Search
   const handleClearSearch = () => {
@@ -209,7 +373,7 @@ const InventoryDisplay = () => {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-4">
         <div>
-          <h1 className="text-xl font-bold">Inventory</h1>
+          <h1 className="text-xl font-bold">Database</h1>
 
           <p className="text-xs text-gray-500">Completed Orders</p>
         </div>
@@ -229,7 +393,15 @@ const InventoryDisplay = () => {
               </option>
             ))}
           </select>
+        <button
+          onClick={handleDownloadExcel}
+          disabled={loading || sortedOrders.length === 0}
+          className="btn btn-success btn-sm"
+        >
+          Download Excel
+        </button>
         </div>
+
       </div>
 
       {/* SEARCH */}
@@ -320,7 +492,9 @@ const InventoryDisplay = () => {
                   <th className={`${thClass} min-w-[60px]`}>K</th>
 
                   <th className={`${thClass} min-w-[90px]`}>Gross Wt</th>
-                  <th className={`${thClass} min-w-[90px]`}>Element Net Wt (Misslaneous)</th>
+                  <th className={`${thClass} min-w-[90px]`}>
+                    Element Net Wt (Misslaneous)
+                  </th>
 
                   <th className={`${thClass} min-w-[100px]`}>Gold (99.50)</th>
 
@@ -330,15 +504,21 @@ const InventoryDisplay = () => {
                   <th className={`${thClass} min-w-[90px]`}>Gold 10K</th>
                   <th className={`${thClass} min-w-[90px]`}>Gold 9K</th>
 
-                  <th className={`${thClass} min-w-[100px]`}>Lab Grown Diamonds</th>
+                  <th className={`${thClass} min-w-[100px]`}>
+                    Lab Grown Diamonds
+                  </th>
 
                   <th className={`${thClass} min-w-[110px]`}>
                     Natural Diamonds
                   </th>
 
-                  <th className={`${thClass} min-w-[100px]`}>Precious Gemstones</th>
+                  <th className={`${thClass} min-w-[100px]`}>
+                    Precious Gemstones
+                  </th>
 
-                  <th className={`${thClass} min-w-[110px]`}>Semi-Precious Gemstones</th>
+                  <th className={`${thClass} min-w-[110px]`}>
+                    Semi-Precious Gemstones
+                  </th>
 
                   <th className={`${thClass} min-w-[80px]`}>Pearl</th>
 
@@ -425,7 +605,10 @@ const InventoryDisplay = () => {
 
                         <td className={tdClass}>
                           {order.misslaneous
-                            ? invoice?.element + " (" + invoice?.netGoldWt + ") "  || "-"
+                            ? invoice?.element +
+                                " (" +
+                                invoice?.netGoldWt +
+                                ") " || "-"
                             : "-"}
                         </td>
 
@@ -570,7 +753,7 @@ const InventoryDisplay = () => {
 
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>
-                      CURRENT INVENTORY 
+                      CURRENT INVENTORY
                     </td>
 
                     <td className={tdClass}>-</td>
@@ -583,11 +766,10 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>-</td>
                     <td className={tdClass}>-</td>
                     <td className={tdClass}>-</td>
-                    
+
                     <td className={tdClass}>-</td>
 
                     <td className={tdClass}>{getItemWeight("Gold 99.50")}</td>
-                    
 
                     <td className={tdClass}>-</td>
 
@@ -611,7 +793,9 @@ const InventoryDisplay = () => {
                       {getItemWeight("Semi-Precious Gemstones").toFixed(3)}
                     </td>
 
-                    <td className={tdClass}>{getItemWeight("Pearl").toFixed(3)}</td>
+                    <td className={tdClass}>
+                      {getItemWeight("Pearl").toFixed(3)}
+                    </td>
 
                     {/* AMOUNT TOTAL */}
                     <td className={tdClass}>-</td>
@@ -633,7 +817,7 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>-</td>
                     <td className={tdClass}>-</td>
                     <td className={tdClass}>-</td>
-                    
+
                     <td className={tdClass}>-</td>
 
                     <td className={tdClass}>
@@ -648,19 +832,11 @@ const InventoryDisplay = () => {
                       ).toFixed(3)}
                     </td>
 
-                    <td className={tdClass}>
-                      -
-                    </td>
+                    <td className={tdClass}>-</td>
 
-                    <td className={tdClass}>
-                      -
-                    </td>
-                    <td className={tdClass}>
-                      -
-                    </td>
-                    <td className={tdClass}>
-                      -
-                    </td>
+                    <td className={tdClass}>-</td>
+                    <td className={tdClass}>-</td>
+                    <td className={tdClass}>-</td>
 
                     <td className={tdClass}>
                       {(

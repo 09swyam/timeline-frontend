@@ -100,6 +100,10 @@ const CustomerStats = () => {
   const [customersError, setCustomersError] = useState("");
   const [search, setSearch] = useState("");
 
+  // orderId -> panNumber (backend /customer/unique PAN nahi bhejta,
+  // isliye orders list se frontend par map bana rahe hain)
+  const [panMap, setPanMap] = useState({});
+
   // Popup: customer ke latest order ka customer edit
   const [selected, setSelected] = useState(null);
   const [popupOrder, setPopupOrder] = useState(null);
@@ -110,6 +114,7 @@ const CustomerStats = () => {
 
   useEffect(() => {
     fetchStats();
+    fetchPanMap();
   }, []);
 
   useEffect(() => {
@@ -150,6 +155,23 @@ const CustomerStats = () => {
       setCustomersError("Unable to load customer list");
     } finally {
       setCustomersLoading(false);
+    }
+  };
+
+  // Saare orders ek baar me laao aur orderId -> PAN ka map banao
+  const fetchPanMap = async () => {
+    try {
+      const res = await axios.get(`${API}/order`, {
+        params: { page: 1, limit: 100000, timeFilter: "all" },
+        withCredentials: true,
+      });
+      const map = {};
+      (res.data.orders || []).forEach((o) => {
+        map[o.orderId] = o.customer?.panNumber || "";
+      });
+      setPanMap(map);
+    } catch (err) {
+      console.log(err); // PAN column bas "-" dikhayega, baaki page chalega
     }
   };
 
@@ -204,6 +226,7 @@ const CustomerStats = () => {
       setPopupMessage("Customer details updated successfully.");
       fetchCustomers(search); // list refresh
       fetchStats(true); // state-wise chart refresh (bina spinner ke)
+      fetchPanMap(); // PAN column refresh
       setTimeout(closePopup, 1200);
     } catch (err) {
       setPopupMessage(err.response?.data?.message || "Something went wrong");
@@ -218,6 +241,16 @@ const CustomerStats = () => {
   const sortedStats = stats
     .slice()
     .sort((a, b) => b.totalCustomers - a.totalCustomers);
+
+  // Customers ko name se A-Z sort karo (bina naam wale sabse neeche)
+  const sortedCustomers = [...customers].sort((a, b) => {
+    const nameA = (a.name || "").trim();
+    const nameB = (b.name || "").trim();
+    if (!nameA && !nameB) return 0;
+    if (!nameA) return 1;
+    if (!nameB) return -1;
+    return nameA.localeCompare(nameB, "en", { sensitivity: "base" });
+  });
 
   if (loading) {
     return (
@@ -402,6 +435,7 @@ const CustomerStats = () => {
               <tr>
                 <th>Name</th>
                 <th>Phone</th>
+                <th>PAN</th>
                 <th>State</th>
                 <th>Total Orders</th>
                 <th>Last Order</th>
@@ -409,7 +443,7 @@ const CustomerStats = () => {
               </tr>
             </thead>
             <tbody>
-              {customers.map((c) => (
+              {sortedCustomers.map((c) => (
                 <tr
                   key={c.phone + c.orderIds[0]}
                   className="hover cursor-pointer"
@@ -417,6 +451,7 @@ const CustomerStats = () => {
                 >
                   <td className="font-medium">{c.name || "-"}</td>
                   <td>{c.phone || "No phone"}</td>
+                  <td>{panMap[c.orderIds?.[0]] || "-"}</td>
                   <td>{c.state || "Unknown"}</td>
                   <td>
                     <span className="badge badge-outline">
