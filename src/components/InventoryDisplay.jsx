@@ -15,8 +15,6 @@ const InventoryDisplay = () => {
   const [search, setSearch] = useState("");
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [labourBill, setLabourBill] = useState("");
-  const [labourStatus, setLabourStatus] = useState("");
 
   // Current financial year + previous 9 years
   const financialYears = Array.from(
@@ -119,6 +117,16 @@ const InventoryDisplay = () => {
     })}`;
   };
 
+  // Raw material cell: ready-made orders never consume raw material, so show "-"
+  const rawCell = (order, value) => (order.readyMade ? "-" : formatWeight(value));
+
+  // Convert karat gold weights into pure 99.50 gold
+  const pureGold = (g18, g14, g10, g9) =>
+    (Number(g18) || 0) * (76 / 99.5) +
+    (Number(g14) || 0) * (58.5 / 99.5) +
+    (Number(g10) || 0) * (41.7 / 99.5) +
+    (Number(g9) || 0) * (38 / 99.5);
+
   // Sort orders by invoice number (ascending). Orders without a valid
   // invoice number fall back to 0 so they sort to the front rather than
   // breaking the sort.
@@ -129,29 +137,29 @@ const InventoryDisplay = () => {
   });
 
   // Calculate totals
+  // NOTE: ready-made orders only add gross weight + amount. Their gold / stone
+  // weights are NOT added, so raw-material inventory is not deducted.
   const totals = sortedOrders.reduce(
     (total, order) => {
       const invoice = order.invoice?.[0] || {};
+      const raw = !order.readyMade;
 
       total.grossWeight += getWeightValue(invoice.grossWeight);
 
-      total.gold18K += getWeightValue(invoice.goldWeight18K);
+      if (raw) {
+        total.gold18K += getWeightValue(invoice.goldWeight18K);
+        total.gold14K += getWeightValue(invoice.goldWeight14K);
+        total.gold10K += getWeightValue(invoice.goldWeight10K);
+        total.gold9K += getWeightValue(invoice.goldWeight9K);
 
-      total.gold14K += getWeightValue(invoice.goldWeight14K);
-      total.gold10K += getWeightValue(invoice.goldWeight10K);
-      total.gold9K += getWeightValue(invoice.goldWeight9K);
-
-      total.labGrownDiamond += getWeightValue(invoice.labGrownDiamondWeight);
-
-      total.naturalDiamond += getWeightValue(invoice.naturalDiamondWeight);
-
-      total.preciousStone += getWeightValue(invoice.preciousStoneWeight);
-
-      total.semiPreciousStone += getWeightValue(
-        invoice.semiPreciousStoneWeight,
-      );
-
-      total.pearl += getWeightValue(invoice.pearlWeight);
+        total.labGrownDiamond += getWeightValue(invoice.labGrownDiamondWeight);
+        total.naturalDiamond += getWeightValue(invoice.naturalDiamondWeight);
+        total.preciousStone += getWeightValue(invoice.preciousStoneWeight);
+        total.semiPreciousStone += getWeightValue(
+          invoice.semiPreciousStoneWeight,
+        );
+        total.pearl += getWeightValue(invoice.pearlWeight);
+      }
 
       total.amount += Number(order.totalAmount || 0);
 
@@ -172,6 +180,13 @@ const InventoryDisplay = () => {
     },
   );
 
+  const totalPure = pureGold(
+    totals.gold18K,
+    totals.gold14K,
+    totals.gold10K,
+    totals.gold9K,
+  );
+
   const getItemWeight = (itemName) => {
     const item = inventorylist.find(
       (item) => item.itemName.toLowerCase() === itemName.toLowerCase(),
@@ -190,12 +205,6 @@ const InventoryDisplay = () => {
   // ---------- EXCEL DOWNLOAD ----------
   const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
   const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-
-  const pureGold = (g18, g14, g10, g9) =>
-    (g18 || 0) * (76 / 99.5) +
-    (g14 || 0) * (58.5 / 99.5) +
-    (g10 || 0) * (41.7 / 99.5) +
-    (g9 || 0) * (38 / 99.5);
 
   const handleDownloadExcel = () => {
     if (sortedOrders.length === 0) {
@@ -235,6 +244,8 @@ const InventoryDisplay = () => {
     const rows = sortedOrders.map((order) => {
       const inv = order.invoice?.[0] || {};
       const misc = order.misslaneous;
+      const rm = order.readyMade;
+      const noGold = misc || rm;
 
       return [
         inv.invoiceNumber ?? "",
@@ -245,13 +256,13 @@ const InventoryDisplay = () => {
         order.customer?.deliveryAddress || "",
         inv.customerState || "",
         inv.customerStateCode || "",
-        `${order.product?.description || ""} ( ${order.product?.productName || ""} )`,
+        `${order.product?.description || ""} ( ${order.product?.productName || ""} )${rm ? " [Ready-made]" : ""}`,
         inv.hsnCode || "",
         inv.quantity ?? "",
         !misc ? order.product?.goldType || "" : "",
         round3(inv.grossWeight),
         misc ? `${inv.element || ""} (${inv.netGoldWt ?? ""})` : "",
-        !misc
+        !noGold
           ? round3(
               pureGold(
                 inv.goldWeight18K,
@@ -261,26 +272,20 @@ const InventoryDisplay = () => {
               ),
             )
           : "",
-        !misc ? round3(inv.goldWeight18K) : "",
-        !misc ? round3(inv.goldWeight14K) : "",
-        !misc ? round3(inv.goldWeight10K) : "",
-        !misc ? round3(inv.goldWeight9K) : "",
-        round3(inv.labGrownDiamondWeight),
-        round3(inv.naturalDiamondWeight),
-        round3(inv.preciousStoneWeight),
-        round3(inv.semiPreciousStoneWeight),
-        round3(inv.pearlWeight),
+        !noGold ? round3(inv.goldWeight18K) : "",
+        !noGold ? round3(inv.goldWeight14K) : "",
+        !noGold ? round3(inv.goldWeight10K) : "",
+        !noGold ? round3(inv.goldWeight9K) : "",
+        rm ? "" : round3(inv.labGrownDiamondWeight),
+        rm ? "" : round3(inv.naturalDiamondWeight),
+        rm ? "" : round3(inv.preciousStoneWeight),
+        rm ? "" : round3(inv.semiPreciousStoneWeight),
+        rm ? "" : round3(inv.pearlWeight),
         round2(order.totalAmount),
         round2(order.totalAmount * 1.03),
       ];
     });
 
-    const totalPure = pureGold(
-      totals.gold18K,
-      totals.gold14K,
-      totals.gold10K,
-      totals.gold9K,
-    );
     const blanks = (n) => Array(n).fill("");
 
     const totalRow = [
@@ -368,6 +373,14 @@ const InventoryDisplay = () => {
   const tdClass =
     "border border-gray-300 px-2 py-2 align-middle text-center leading-snug whitespace-normal break-words";
 
+  // n empty "-" cells for the footer rows
+  const Dashes = ({ n }) =>
+    Array.from({ length: n }, (_, i) => (
+      <td key={i} className={tdClass}>
+        -
+      </td>
+    ));
+
   return (
     <div className="min-h-screen bg-gray-100 p-4">
       {/* HEADER */}
@@ -393,15 +406,14 @@ const InventoryDisplay = () => {
               </option>
             ))}
           </select>
-        <button
-          onClick={handleDownloadExcel}
-          disabled={loading || sortedOrders.length === 0}
-          className="btn btn-success btn-sm"
-        >
-          Download Excel
-        </button>
+          <button
+            onClick={handleDownloadExcel}
+            disabled={loading || sortedOrders.length === 0}
+            className="btn btn-success btn-sm"
+          >
+            Download Excel
+          </button>
         </div>
-
       </div>
 
       {/* SEARCH */}
@@ -446,6 +458,13 @@ const InventoryDisplay = () => {
           <div>
             <span className="text-gray-500">Completed Orders:</span>{" "}
             <span className="font-semibold">{sortedOrders.length}</span>
+          </div>
+
+          <div>
+            <span className="text-gray-500">Ready-made:</span>{" "}
+            <span className="font-semibold">
+              {sortedOrders.filter((o) => o.readyMade).length}
+            </span>
           </div>
         </div>
       </div>
@@ -533,7 +552,7 @@ const InventoryDisplay = () => {
                 {sortedOrders.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={22}
+                      colSpan={26}
                       className="border border-gray-300 text-center py-8 text-gray-500"
                     >
                       No completed orders found for{" "}
@@ -543,15 +562,21 @@ const InventoryDisplay = () => {
                 ) : (
                   sortedOrders.map((order) => {
                     const invoice = order.invoice?.[0] || {};
+                    const noGold = order.misslaneous || order.readyMade;
 
                     return (
-                      <tr key={order._id} className="hover:bg-gray-50">
+                      <tr
+                        key={order._id}
+                        className={`hover:bg-gray-50 ${
+                          order.readyMade ? "bg-blue-50" : ""
+                        }`}
+                      >
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.invoiceNumber || "-"}
+                          {invoice.invoiceNumber || "-"}
                         </td>
                         {/* DATE */}
                         <td className={`${tdClass} font-medium`}>
-                          {formatDate(order.invoice[0]?.invoiceDate)}
+                          {formatDate(invoice.invoiceDate)}
                         </td>
 
                         {/* CUSTOMER */}
@@ -564,7 +589,7 @@ const InventoryDisplay = () => {
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.customerGSTIN || "Unresgister"}
+                          {invoice.customerGSTIN || "Unresgister"}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
@@ -572,11 +597,11 @@ const InventoryDisplay = () => {
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.customerState || "-"}
+                          {invoice.customerState || "-"}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.customerStateCode || "-"}
+                          {invoice.customerStateCode || "-"}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
@@ -584,20 +609,25 @@ const InventoryDisplay = () => {
                             " ( " +
                             order.product?.productName +
                             " )" || "-"}
+                          {order.readyMade && (
+                            <span className="badge badge-info badge-xs ml-1">
+                              Ready-made
+                            </span>
+                          )}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.hsnCode || "-"}
+                          {invoice.hsnCode || "-"}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
-                          {order.invoice[0]?.quantity || "-"}
+                          {invoice.quantity || "-"}
                         </td>
 
                         <td className={`${tdClass} font-medium`}>
                           {!order.misslaneous
                             ? order.product?.goldType || "-"
-                            : /* whatever should show when misslaneous is true */ "-"}
+                            : "-"}
                         </td>
 
                         {/* GROSS */}
@@ -614,70 +644,63 @@ const InventoryDisplay = () => {
 
                         {/* GOLD PURE */}
                         <td className={tdClass}>
-                          {!order.misslaneous
+                          {!noGold
                             ? formatWeight(
-                                invoice.goldWeight18K * (76 / 99.5) +
-                                  invoice.goldWeight14K * (58.5 / 99.5) +
-                                  invoice.goldWeight10K * (41.7 / 99.5) +
-                                  invoice.goldWeight9K * (38 / 99.5),
+                                pureGold(
+                                  invoice.goldWeight18K,
+                                  invoice.goldWeight14K,
+                                  invoice.goldWeight10K,
+                                  invoice.goldWeight9K,
+                                ),
                               )
-                            : /* whatever should show when misslaneous is true */ "-"}
+                            : "-"}
                         </td>
 
-                        {/* GOLD 18K */}
+                        {/* GOLD 18K / 14K / 10K / 9K */}
                         <td className={tdClass}>
-                          {!order.misslaneous
-                            ? formatWeight(invoice.goldWeight18K)
-                            : /* whatever should show when misslaneous is true */ "-"}
-                        </td>
-
-                        {/* GOLD 14K */}
-                        <td className={tdClass}>
-                          {!order.misslaneous
-                            ? formatWeight(invoice.goldWeight14K)
-                            : /* whatever should show when misslaneous is true */ "-"}
+                          {!noGold ? formatWeight(invoice.goldWeight18K) : "-"}
                         </td>
                         <td className={tdClass}>
-                          {!order.misslaneous
-                            ? formatWeight(invoice.goldWeight10K)
-                            : /* whatever should show when misslaneous is true */ "-"}
+                          {!noGold ? formatWeight(invoice.goldWeight14K) : "-"}
                         </td>
                         <td className={tdClass}>
-                          {!order.misslaneous
-                            ? formatWeight(invoice.goldWeight9K)
-                            : /* whatever should show when misslaneous is true */ "-"}
+                          {!noGold ? formatWeight(invoice.goldWeight10K) : "-"}
+                        </td>
+                        <td className={tdClass}>
+                          {!noGold ? formatWeight(invoice.goldWeight9K) : "-"}
                         </td>
 
                         {/* LAB GROWN DIAMOND */}
                         <td className={tdClass}>
-                          {formatWeight(invoice.labGrownDiamondWeight)}
+                          {rawCell(order, invoice.labGrownDiamondWeight)}
                         </td>
 
                         {/* NATURAL DIAMOND */}
                         <td className={tdClass}>
-                          {formatWeight(invoice.naturalDiamondWeight)}
+                          {rawCell(order, invoice.naturalDiamondWeight)}
                         </td>
 
                         {/* PRECIOUS STONE */}
                         <td className={tdClass}>
-                          {formatWeight(invoice.preciousStoneWeight)}
+                          {rawCell(order, invoice.preciousStoneWeight)}
                         </td>
 
                         {/* SEMI PRECIOUS STONE */}
                         <td className={tdClass}>
-                          {formatWeight(invoice.semiPreciousStoneWeight)}
+                          {rawCell(order, invoice.semiPreciousStoneWeight)}
                         </td>
 
                         {/* PEARL */}
                         <td className={tdClass}>
-                          {formatWeight(invoice.pearlWeight)}
+                          {rawCell(order, invoice.pearlWeight)}
                         </td>
 
-                        {/* AMOUNT */}
+                        {/* RATE */}
                         <td className={`${tdClass} font-semibold`}>
                           {formatAmount(order.totalAmount)}
                         </td>
 
+                        {/* AMOUNT (incl. 3% GST) */}
                         <td className={`${tdClass} font-semibold`}>
                           {formatAmount(order.totalAmount * 1.03)}
                         </td>
@@ -690,37 +713,22 @@ const InventoryDisplay = () => {
               {/* TOTAL */}
               {sortedOrders.length > 0 && (
                 <tfoot className="sticky bottom-0 z-10">
+                  {/* TOTAL ROW */}
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>
                       TOTAL
                     </td>
 
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={9} />
 
                     <td className={tdClass}>
                       {formatWeight(totals.grossWeight)}
                     </td>
                     <td className={tdClass}>-</td>
 
-                    <td className={tdClass}>
-                      {formatWeight(
-                        totals.gold18K * (76 / 99.5) +
-                          totals.gold14K * (58.5 / 99.5) +
-                          totals.gold10K * (41.7 / 99.5) +
-                          totals.gold9K * (38 / 99.5),
-                      )}
-                    </td>
+                    <td className={tdClass}>{formatWeight(totalPure)}</td>
 
                     <td className={tdClass}>{formatWeight(totals.gold18K)}</td>
-
                     <td className={tdClass}>{formatWeight(totals.gold14K)}</td>
                     <td className={tdClass}>{formatWeight(totals.gold10K)}</td>
                     <td className={tdClass}>{formatWeight(totals.gold9K)}</td>
@@ -728,147 +736,98 @@ const InventoryDisplay = () => {
                     <td className={tdClass}>
                       {formatWeight(totals.labGrownDiamond)}
                     </td>
-
                     <td className={tdClass}>
                       {formatWeight(totals.naturalDiamond)}
                     </td>
-
                     <td className={tdClass}>
                       {formatWeight(totals.preciousStone)}
                     </td>
-
                     <td className={tdClass}>
                       {formatWeight(totals.semiPreciousStone)}
                     </td>
-
                     <td className={tdClass}>{formatWeight(totals.pearl)}</td>
 
-                    {/* AMOUNT TOTAL */}
                     <td className={tdClass}>{formatAmount(totals.amount)}</td>
-
                     <td className={tdClass}>
                       {formatAmount(totals.amount * 1.03)}
                     </td>
                   </tr>
 
+                  {/* CURRENT INVENTORY ROW */}
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>
                       CURRENT INVENTORY
                     </td>
 
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={11} />
 
-                    <td className={tdClass}>-</td>
+                    <td className={tdClass}>
+                      {getItemWeight("Gold 99.50").toFixed(3)}
+                    </td>
 
-                    <td className={tdClass}>{getItemWeight("Gold 99.50")}</td>
-
-                    <td className={tdClass}>-</td>
-
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={4} />
 
                     <td className={tdClass}>
                       {getItemWeight("Lab Grown Diamonds").toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
                       {getItemWeight("Natural Diamonds").toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
                       {getItemWeight("Precious Gemstones").toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
                       {getItemWeight("Semi-Precious Gemstones").toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
                       {getItemWeight("Pearl").toFixed(3)}
                     </td>
 
-                    {/* AMOUNT TOTAL */}
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={2} />
                   </tr>
 
+                  {/* INVENTORY LEFT ROW */}
                   <tr className="font-bold bg-gray-200">
                     <td colSpan={3} className={tdClass}>
                       INVENTORY LEFT
                     </td>
 
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-
-                    <td className={tdClass}>-</td>
+                    <Dashes n={11} />
 
                     <td className={tdClass}>
-                      {(
-                        getItemWeight("Gold 99.50") -
-                        formatWeight(
-                          totals.gold18K * (76 / 99.5) +
-                            totals.gold14K * (58.5 / 99.5) +
-                            totals.gold10K * (41.7 / 99.5) +
-                            totals.gold9K * (38 / 99.5),
-                        )
-                      ).toFixed(3)}
+                      {(getItemWeight("Gold 99.50") - totalPure).toFixed(3)}
                     </td>
 
-                    <td className={tdClass}>-</td>
-
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={4} />
 
                     <td className={tdClass}>
                       {(
                         getItemWeight("Lab Grown Diamonds") -
-                        formatWeight(totals.labGrownDiamond)
+                        totals.labGrownDiamond
                       ).toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
                       {(
-                        getItemWeight("Natural Diamonds") -
-                        formatWeight(totals.naturalDiamond)
+                        getItemWeight("Natural Diamonds") - totals.naturalDiamond
                       ).toFixed(3)}
                     </td>
-
                     <td className={tdClass}>
-                      {getItemWeight("Precious Gemstones") -
-                        formatWeight(totals.preciousStone)}
+                      {(
+                        getItemWeight("Precious Gemstones") -
+                        totals.preciousStone
+                      ).toFixed(3)}
+                    </td>
+                    <td className={tdClass}>
+                      {(
+                        getItemWeight("Semi-Precious Gemstones") -
+                        totals.semiPreciousStone
+                      ).toFixed(3)}
+                    </td>
+                    <td className={tdClass}>
+                      {(getItemWeight("Pearl") - totals.pearl).toFixed(3)}
                     </td>
 
-                    <td className={tdClass}>
-                      {getItemWeight("Semi-Precious Gemstones") -
-                        formatWeight(totals.semiPreciousStone)}
-                    </td>
-
-                    <td className={tdClass}>
-                      {getItemWeight("Pearl") - formatWeight(totals.pearl)}
-                    </td>
-
-                    {/* AMOUNT TOTAL */}
-                    <td className={tdClass}>-</td>
-                    <td className={tdClass}>-</td>
+                    <Dashes n={2} />
                   </tr>
                 </tfoot>
               )}

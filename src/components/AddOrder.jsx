@@ -31,10 +31,17 @@ const OrderAdd = () => {
   const [description, setDescription] = useState("");
   const [state, setState] = useState("");
   const [phoneLookupDone, setPhoneLookupDone] = useState(false);
+
+  // ---------- READY-MADE ----------
+  const [readyMade, setReadyMade] = useState(false);
+  const [stockInventoryId, setStockInventoryId] = useState("");
+  const [stockList, setStockList] = useState([]);
+
   const hsnList = useHsnList();
 
   useEffect(() => {
     fetchKarigar();
+    fetchStockItems();
   }, []);
 
   const fetchKarigar = async () => {
@@ -46,6 +53,22 @@ const OrderAdd = () => {
     } catch (err) {
       console.log(err);
       alert("Unable to load karigars");
+    }
+  };
+
+  // Finished-goods inventory items only (Jewelry / Ornament), not raw material
+  const fetchStockItems = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/inventory`, {
+        withCredentials: true,
+      });
+      setStockList(
+        (res.data.inventoryItems || []).filter((i) =>
+          /jewelry|ornament/i.test(i.itemName),
+        ),
+      );
+    } catch (err) {
+      console.log(err);
     }
   };
 
@@ -71,6 +94,11 @@ const OrderAdd = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (readyMade && !stockInventoryId) {
+      alert("Please select the stock item");
+      return;
+    }
 
     try {
       setLoading(true);
@@ -102,6 +130,8 @@ const OrderAdd = () => {
           expectedDeliveryDate,
           actualDeliveryDate,
           additionalNotes,
+          readyMade,
+          stockInventoryId: readyMade ? stockInventoryId : null,
         },
         {
           withCredentials: true,
@@ -294,6 +324,42 @@ const OrderAdd = () => {
             Order Details
           </legend>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {/* READY-MADE CHECKBOX */}
+            <div className="col-span-1 md:col-span-2 xl:col-span-3">
+              <label className="label cursor-pointer justify-start gap-3">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-primary"
+                  checked={readyMade}
+                  onChange={(e) => {
+                    setReadyMade(e.target.checked);
+                    if (!e.target.checked) setStockInventoryId("");
+                  }}
+                />
+                <span className="font-medium">
+                  Ready-made item (sold from stock – don't deduct raw material)
+                </span>
+              </label>
+            </div>
+
+            {readyMade && (
+              <div>
+                <label className="label">Deduct From Stock Item *</label>
+                <select
+                  className="select select-bordered w-full"
+                  value={stockInventoryId}
+                  onChange={(e) => setStockInventoryId(e.target.value)}
+                >
+                  <option value="">Select</option>
+                  {stockList.map((i) => (
+                    <option key={i._id} value={i._id}>
+                      {i.itemName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="label">Assign Karigar</label>
               <select
