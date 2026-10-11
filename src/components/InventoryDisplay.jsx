@@ -117,8 +117,14 @@ const InventoryDisplay = () => {
     })}`;
   };
 
-  // Raw material cell: ready-made orders never consume raw material, so show "-"
-  const rawCell = (order, value) => (order.readyMade ? "-" : formatWeight(value));
+  // Amount incl. GST: use the tax-inclusive total saved on the invoice
+  // (billAfterTaxRate), which already uses the HSN-wise GST rate.
+  // Old orders without it fall back to the previous flat 3%.
+  const getAmountWithTax = (order) => {
+    const saved = Number(order.invoice?.[0]?.billAfterTaxRate);
+    if (saved > 0) return saved;
+    return Number(order.totalAmount || 0) * 1.03;
+  };
 
   // Convert karat gold weights into pure 99.50 gold
   const pureGold = (g18, g14, g10, g9) =>
@@ -137,31 +143,31 @@ const InventoryDisplay = () => {
   });
 
   // Calculate totals
-  // NOTE: ready-made orders only add gross weight + amount. Their gold / stone
-  // weights are NOT added, so raw-material inventory is not deducted.
+  // NOTE: ready-made orders are shown in the table like normal orders, but
+  // NOTHING from them (gross weight, gold, stones, amount) is added to the totals.
   const totals = sortedOrders.reduce(
     (total, order) => {
+      if (order.readyMade) return total;
+
       const invoice = order.invoice?.[0] || {};
-      const raw = !order.readyMade;
 
       total.grossWeight += getWeightValue(invoice.grossWeight);
 
-      if (raw) {
-        total.gold18K += getWeightValue(invoice.goldWeight18K);
-        total.gold14K += getWeightValue(invoice.goldWeight14K);
-        total.gold10K += getWeightValue(invoice.goldWeight10K);
-        total.gold9K += getWeightValue(invoice.goldWeight9K);
+      total.gold18K += getWeightValue(invoice.goldWeight18K);
+      total.gold14K += getWeightValue(invoice.goldWeight14K);
+      total.gold10K += getWeightValue(invoice.goldWeight10K);
+      total.gold9K += getWeightValue(invoice.goldWeight9K);
 
-        total.labGrownDiamond += getWeightValue(invoice.labGrownDiamondWeight);
-        total.naturalDiamond += getWeightValue(invoice.naturalDiamondWeight);
-        total.preciousStone += getWeightValue(invoice.preciousStoneWeight);
-        total.semiPreciousStone += getWeightValue(
-          invoice.semiPreciousStoneWeight,
-        );
-        total.pearl += getWeightValue(invoice.pearlWeight);
-      }
+      total.labGrownDiamond += getWeightValue(invoice.labGrownDiamondWeight);
+      total.naturalDiamond += getWeightValue(invoice.naturalDiamondWeight);
+      total.preciousStone += getWeightValue(invoice.preciousStoneWeight);
+      total.semiPreciousStone += getWeightValue(
+        invoice.semiPreciousStoneWeight,
+      );
+      total.pearl += getWeightValue(invoice.pearlWeight);
 
       total.amount += Number(order.totalAmount || 0);
+      total.amountWithTax += getAmountWithTax(order);
 
       return total;
     },
@@ -177,6 +183,7 @@ const InventoryDisplay = () => {
       semiPreciousStone: 0,
       pearl: 0,
       amount: 0,
+      amountWithTax: 0,
     },
   );
 
@@ -245,7 +252,7 @@ const InventoryDisplay = () => {
       const inv = order.invoice?.[0] || {};
       const misc = order.misslaneous;
       const rm = order.readyMade;
-      const noGold = misc || rm;
+      const noGold = misc;
 
       return [
         inv.invoiceNumber ?? "",
@@ -276,13 +283,13 @@ const InventoryDisplay = () => {
         !noGold ? round3(inv.goldWeight14K) : "",
         !noGold ? round3(inv.goldWeight10K) : "",
         !noGold ? round3(inv.goldWeight9K) : "",
-        rm ? "" : round3(inv.labGrownDiamondWeight),
-        rm ? "" : round3(inv.naturalDiamondWeight),
-        rm ? "" : round3(inv.preciousStoneWeight),
-        rm ? "" : round3(inv.semiPreciousStoneWeight),
-        rm ? "" : round3(inv.pearlWeight),
+        round3(inv.labGrownDiamondWeight),
+        round3(inv.naturalDiamondWeight),
+        round3(inv.preciousStoneWeight),
+        round3(inv.semiPreciousStoneWeight),
+        round3(inv.pearlWeight),
         round2(order.totalAmount),
-        round2(order.totalAmount * 1.03),
+        round2(getAmountWithTax(order)),
       ];
     });
 
@@ -304,7 +311,7 @@ const InventoryDisplay = () => {
       round3(totals.semiPreciousStone),
       round3(totals.pearl),
       round2(totals.amount),
-      round2(totals.amount * 1.03),
+      round2(totals.amountWithTax),
     ];
 
     const currentRow = [
@@ -562,7 +569,7 @@ const InventoryDisplay = () => {
                 ) : (
                   sortedOrders.map((order) => {
                     const invoice = order.invoice?.[0] || {};
-                    const noGold = order.misslaneous || order.readyMade;
+                    const noGold = order.misslaneous;
 
                     return (
                       <tr
@@ -672,27 +679,27 @@ const InventoryDisplay = () => {
 
                         {/* LAB GROWN DIAMOND */}
                         <td className={tdClass}>
-                          {rawCell(order, invoice.labGrownDiamondWeight)}
+                          {formatWeight(invoice.labGrownDiamondWeight)}
                         </td>
 
                         {/* NATURAL DIAMOND */}
                         <td className={tdClass}>
-                          {rawCell(order, invoice.naturalDiamondWeight)}
+                          {formatWeight(invoice.naturalDiamondWeight)}
                         </td>
 
                         {/* PRECIOUS STONE */}
                         <td className={tdClass}>
-                          {rawCell(order, invoice.preciousStoneWeight)}
+                          {formatWeight(invoice.preciousStoneWeight)}
                         </td>
 
                         {/* SEMI PRECIOUS STONE */}
                         <td className={tdClass}>
-                          {rawCell(order, invoice.semiPreciousStoneWeight)}
+                          {formatWeight(invoice.semiPreciousStoneWeight)}
                         </td>
 
                         {/* PEARL */}
                         <td className={tdClass}>
-                          {rawCell(order, invoice.pearlWeight)}
+                          {formatWeight(invoice.pearlWeight)}
                         </td>
 
                         {/* RATE */}
@@ -702,7 +709,7 @@ const InventoryDisplay = () => {
 
                         {/* AMOUNT (incl. 3% GST) */}
                         <td className={`${tdClass} font-semibold`}>
-                          {formatAmount(order.totalAmount * 1.03)}
+                          {formatAmount(getAmountWithTax(order))}
                         </td>
                       </tr>
                     );
@@ -749,7 +756,7 @@ const InventoryDisplay = () => {
 
                     <td className={tdClass}>{formatAmount(totals.amount)}</td>
                     <td className={tdClass}>
-                      {formatAmount(totals.amount * 1.03)}
+                      {formatAmount(totals.amountWithTax)}
                     </td>
                   </tr>
 

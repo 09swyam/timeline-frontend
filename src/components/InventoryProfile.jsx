@@ -2,6 +2,40 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 
+// ==================== HELPERS ====================
+
+// Indian comma system: 1,23,456.00
+const formatINR = (num) =>
+  Number(num || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+// Date -> dd/mm/yyyy
+const formatDate = (date) => {
+  if (!date) return "-";
+
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+};
+
+// Reference ho ya date, agar date jaisa hai to hamesha "/" mein dikhao
+const formatReference = (reference, date) => {
+  if (!reference) return formatDate(date);
+
+  const ref = String(reference).trim();
+
+  // 18.08.2026 ya 18-08-2026 -> 18/08/2026
+  if (/^\d{1,2}[.\-/]\d{1,2}[.\-/]\d{2,4}$/.test(ref)) {
+    return ref.replace(/[.\-]/g, "/");
+  }
+
+  return reference; // normal text reference ko as it is rehne do
+};
+
 const InventoryProfile = () => {
   const { inventoryId } = useParams();
   const navigate = useNavigate();
@@ -65,29 +99,22 @@ const InventoryProfile = () => {
   // ==================== TOTAL QUANTITY ====================
 
   const totalQuantity = purchaseDetails.reduce(
-    (total, purchase) =>
-      total + Number(purchase.quantity || 0),
+    (total, purchase) => total + Number(purchase.quantity || 0),
     0
   );
 
   // ==================== TOTAL VALUE ====================
 
-  const totalValue = purchaseDetails.reduce(
-    (total, purchase) => {
-      const quantity = Number(purchase.quantity || 0);
-      const rate = Number(purchase.rate || 0);
+  const totalValue = purchaseDetails.reduce((total, purchase) => {
+    const quantity = Number(purchase.quantity || 0);
+    const rate = Number(purchase.rate || 0);
 
-      return total + quantity * rate;
-    },
-    0
-  );
+    return total + quantity * rate;
+  }, 0);
 
   // ==================== CLOSING RATE ====================
 
-  const closingRate =
-    totalQuantity > 0
-      ? totalValue / totalQuantity
-      : 0;
+  const closingRate = totalQuantity > 0 ? totalValue / totalQuantity : 0;
 
   // ==================== UPDATE INVENTORY ====================
 
@@ -111,10 +138,7 @@ const InventoryProfile = () => {
 
       setInventory(res.data.inventory);
 
-      setMessage(
-        res.data.message ||
-          "Inventory updated successfully"
-      );
+      setMessage(res.data.message || "Inventory updated successfully");
 
       setTimeout(() => {
         setMessage("");
@@ -134,18 +158,12 @@ const InventoryProfile = () => {
 
   const handleAddEntry = async () => {
     try {
-      if (
-        !entryQuantity ||
-        Number(entryQuantity) <= 0
-      ) {
+      if (!entryQuantity || Number(entryQuantity) <= 0) {
         setMessage("Please enter a valid quantity");
         return;
       }
 
-      if (
-        entryRate === "" ||
-        Number(entryRate) < 0
-      ) {
+      if (entryRate === "" || Number(entryRate) < 0) {
         setMessage("Please enter a valid rate");
         return;
       }
@@ -155,9 +173,7 @@ const InventoryProfile = () => {
       const res = await axios.post(
         `${import.meta.env.VITE_API_URL}/inventory/${inventoryId}/purchase`,
         {
-          date: entryDate
-            ? new Date(entryDate)
-            : new Date(),
+          date: entryDate ? new Date(entryDate) : new Date(),
 
           quantity: Number(entryQuantity),
 
@@ -178,10 +194,7 @@ const InventoryProfile = () => {
       // Close modal
       setShowEntryForm(false);
 
-      setMessage(
-        res.data.message ||
-          "Purchase entry added successfully"
-      );
+      setMessage(res.data.message || "Purchase entry added successfully");
 
       setTimeout(() => {
         setMessage("");
@@ -223,10 +236,7 @@ const InventoryProfile = () => {
       // Update inventory immediately
       setInventory(res.data.inventory);
 
-      setMessage(
-        res.data.message ||
-          "Purchase entry deleted successfully"
-      );
+      setMessage(res.data.message || "Purchase entry deleted successfully");
 
       setTimeout(() => {
         setMessage("");
@@ -242,18 +252,6 @@ const InventoryProfile = () => {
     } finally {
       setDeleteLoading(null);
     }
-  };
-
-  // ==================== FORMAT DATE ====================
-
-  const formatDate = (date) => {
-    if (!date) return "-";
-
-    return new Date(date).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
   };
 
   // ==================== SORT PURCHASE ENTRIES ====================
@@ -277,29 +275,18 @@ const InventoryProfile = () => {
 
   return (
     <div className="min-h-screen bg-base-200 p-4 md:p-8">
-
       <div className="max-w-6xl mx-auto">
-
         {/* ==================== TOP CARD ==================== */}
 
         <div className="bg-base-100 rounded-xl shadow-md border border-base-300 p-5 mb-5">
-
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-
             <div>
+              <p className="text-sm opacity-60">Inventory ID</p>
 
-              <p className="text-sm opacity-60">
-                Inventory ID
-              </p>
-
-              <p className="font-medium break-all">
-                {inventory._id}
-              </p>
-
+              <p className="font-medium break-all">{inventory._id}</p>
             </div>
 
             <div className="flex gap-3">
-
               <button
                 className="btn btn-primary btn-sm"
                 onClick={handleUpdate}
@@ -313,71 +300,48 @@ const InventoryProfile = () => {
               >
                 Back to List
               </button>
-
             </div>
-
           </div>
 
           {/* ==================== ITEM DETAILS ==================== */}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
-
             <div>
-
-              <label className="label font-medium">
-                Item Name
-              </label>
+              <label className="label font-medium">Item Name</label>
 
               <input
                 type="text"
                 className="input input-bordered w-full"
                 value={itemName}
-                onChange={(e) =>
-                  setItemName(e.target.value)
-                }
+                onChange={(e) => setItemName(e.target.value)}
               />
-
             </div>
 
             <div>
-
-              <label className="label font-medium">
-                Unit
-              </label>
+              <label className="label font-medium">Unit</label>
 
               <input
                 type="text"
                 className="input input-bordered w-full"
                 value={unit}
-                onChange={(e) =>
-                  setUnit(e.target.value)
-                }
+                onChange={(e) => setUnit(e.target.value)}
               />
-
             </div>
-
           </div>
-
         </div>
 
         {/* ==================== STOCK STATEMENT ==================== */}
 
         <div className="bg-base-100 rounded-xl shadow-md border border-base-300 overflow-hidden">
-
           {/* ==================== TABLE HEADER ==================== */}
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-5 border-b border-base-300">
-
             <div>
-
-              <h2 className="text-xl font-semibold">
-                Stock Statement
-              </h2>
+              <h2 className="text-xl font-semibold">Stock Statement</h2>
 
               <p className="text-sm opacity-60">
                 Purchase history and closing balance
               </p>
-
             </div>
 
             <button
@@ -386,281 +350,163 @@ const InventoryProfile = () => {
             >
               + Add Entry
             </button>
-
           </div>
 
           {/* ==================== TABLE ==================== */}
 
           <div className="overflow-x-auto">
-
             <table className="table w-full">
-
               <thead>
-
                 <tr className="border-b-0">
-
-                  <th
-                    rowSpan="2"
-                    className="text-left text-base"
-                  >
+                  <th rowSpan="2" className="text-left text-base">
                     Particulars
                   </th>
 
-                  <th
-                    colSpan="3"
-                    className="text-center text-base"
-                  >
+                  <th colSpan="3" className="text-center text-base">
                     Closing Balance
                   </th>
 
-                  <th
-                    rowSpan="2"
-                    className="text-center text-base"
-                  >
+                  <th rowSpan="2" className="text-center text-base">
                     Action
                   </th>
-
                 </tr>
 
                 <tr className="border-b-2 border-base-300">
+                  <th className="text-right">Quantity</th>
 
-                  <th className="text-right">
-                    Quantity
-                  </th>
+                  <th className="text-right">Rate</th>
 
-                  <th className="text-right">
-                    Rate
-                  </th>
-
-                  <th className="text-right">
-                    Value
-                  </th>
-
+                  <th className="text-right">Value</th>
                 </tr>
-
               </thead>
 
               <tbody>
-
                 {/* ==================== CLOSING BALANCE ==================== */}
 
                 <tr className="font-semibold bg-base-200">
-
-                  <td className="text-left">
-                    {itemName}
-                  </td>
+                  <td className="text-left">{itemName}</td>
 
                   <td className="text-right whitespace-nowrap">
-                    {totalQuantity.toFixed(3)}{" "}
-                    {unit}
+                    {totalQuantity.toFixed(3)} {unit}
                   </td>
 
-                  <td className="text-right">
-                    {closingRate.toFixed(2)}
-                  </td>
+                  <td className="text-right">{formatINR(closingRate)}</td>
 
-                  <td className="text-right">
-                    {totalValue.toFixed(2)}
-                  </td>
+                  <td className="text-right">{formatINR(totalValue)}</td>
 
-                  <td className="text-center">
-                    -
-                  </td>
-
+                  <td className="text-center">-</td>
                 </tr>
 
                 {/* ==================== PURCHASE ENTRIES ==================== */}
 
                 {sortedPurchaseDetails.length > 0 ? (
+                  sortedPurchaseDetails.map((purchase, index) => {
+                    const quantity = Number(purchase.quantity || 0);
 
-                  sortedPurchaseDetails.map(
-                    (purchase, index) => {
+                    const rate = Number(purchase.rate || 0);
 
-                      const quantity = Number(
-                        purchase.quantity || 0
-                      );
+                    const value = quantity * rate;
 
-                      const rate = Number(
-                        purchase.rate || 0
-                      );
+                    return (
+                      <tr key={purchase._id || index}>
+                        <td className="pl-8">
+                          {formatReference(purchase.reference, purchase.date)}
+                        </td>
 
-                      const value =
-                        quantity * rate;
+                        <td className="text-right whitespace-nowrap">
+                          {quantity.toFixed(3)} {unit}
+                        </td>
 
-                      return (
-                        <tr
-                          key={
-                            purchase._id ||
-                            index
-                          }
-                        >
+                        <td className="text-right">{formatINR(rate)}</td>
 
-                          <td className="pl-8">
-                            {/* {formatDate(
-                              purchase.date
-                            )} */}
-                            {purchase.reference || formatDate(
-                              purchase.date
-                            ) }
-                          </td>
+                        <td className="text-right">{formatINR(value)}</td>
 
-                          <td className="text-right whitespace-nowrap">
-                            {quantity.toFixed(3)}{" "}
-                            {unit}
-                          </td>
-
-                          <td className="text-right">
-                            {rate.toFixed(2)}
-                          </td>
-
-                          <td className="text-right">
-                            {value.toFixed(2)}
-                          </td>
-
-                          <td className="text-center">
-
-                            <button
-                              className="btn btn-error btn-sm"
-                              onClick={() =>
-                                handleDeleteEntry(
-                                  purchase._id
-                                )
-                              }
-                              disabled={
-                                deleteLoading ===
-                                purchase._id
-                              }
-                            >
-                              {deleteLoading ===
-                              purchase._id
-                                ? "Deleting..."
-                                : "Delete"}
-                            </button>
-
-                          </td>
-
-                        </tr>
-                      );
-                    }
-                  )
-
+                        <td className="text-center">
+                          <button
+                            className="btn btn-error btn-sm"
+                            onClick={() => handleDeleteEntry(purchase._id)}
+                            disabled={deleteLoading === purchase._id}
+                          >
+                            {deleteLoading === purchase._id
+                              ? "Deleting..."
+                              : "Delete"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 ) : (
-
                   <tr>
-
-                    <td
-                      colSpan="5"
-                      className="text-center py-10 opacity-60"
-                    >
-
+                    <td colSpan="5" className="text-center py-10 opacity-60">
                       No purchase entries found.
-
                       <br />
-
                       <button
                         className="btn btn-primary btn-sm mt-3"
-                        onClick={() =>
-                          setShowEntryForm(true)
-                        }
+                        onClick={() => setShowEntryForm(true)}
                       >
                         Add First Entry
                       </button>
-
                     </td>
-
                   </tr>
-
                 )}
-
               </tbody>
-
             </table>
-
           </div>
-
         </div>
 
         {/* ==================== MESSAGE ==================== */}
 
         {message && (
-
           <div
             className={`alert mt-5 ${
-              message
-                .toLowerCase()
-                .includes("success")
+              message.toLowerCase().includes("success")
                 ? "alert-success"
                 : "alert-error"
             }`}
           >
-
-            <span>
-              {message}
-            </span>
-
+            <span>{message}</span>
           </div>
-
         )}
-
       </div>
 
       {/* ==================== ADD ENTRY MODAL ==================== */}
 
       {showEntryForm && (
-
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
-
           <div className="bg-base-100 rounded-2xl shadow-xl w-full max-w-md p-6">
-
             {/* Modal Header */}
 
             <div className="flex items-center justify-between mb-5">
-
               <div>
+                <h2 className="text-xl font-semibold">Add Purchase Entry</h2>
 
-                <h2 className="text-xl font-semibold">
-                  Add Purchase Entry
-                </h2>
-
-                <p className="text-sm opacity-60">
-                  {itemName}
-                </p>
-
+                <p className="text-sm opacity-60">{itemName}</p>
               </div>
 
               <button
                 className="btn btn-sm btn-circle btn-ghost"
-                onClick={() =>
-                  setShowEntryForm(false)
-                }
+                onClick={() => setShowEntryForm(false)}
                 disabled={entryLoading}
               >
                 ✕
               </button>
-
             </div>
 
             {/* ==================== DATE ==================== */}
 
-            <label className="label font-medium">
-              Date
-            </label>
+            <label className="label font-medium">Date</label>
 
             <input
               type="date"
               className="input input-bordered w-full"
               value={entryDate}
-              onChange={(e) =>
-                setEntryDate(e.target.value)
-              }
+              onChange={(e) => setEntryDate(e.target.value)}
               disabled={entryLoading}
             />
 
             {/* ==================== QUANTITY ==================== */}
 
-            <label className="label font-medium mt-3">
-              Quantity
-            </label>
+            <label className="label font-medium mt-3">Quantity</label>
 
             <input
               type="number"
@@ -669,17 +515,13 @@ const InventoryProfile = () => {
               className="input input-bordered w-full"
               placeholder={`Enter quantity in ${unit}`}
               value={entryQuantity}
-              onChange={(e) =>
-                setEntryQuantity(e.target.value)
-              }
+              onChange={(e) => setEntryQuantity(e.target.value)}
               disabled={entryLoading}
             />
 
             {/* ==================== RATE ==================== */}
 
-            <label className="label font-medium mt-3">
-              Rate
-            </label>
+            <label className="label font-medium mt-3">Rate</label>
 
             <input
               type="number"
@@ -688,70 +530,46 @@ const InventoryProfile = () => {
               className="input input-bordered w-full"
               placeholder="Enter rate"
               value={entryRate}
-              onChange={(e) =>
-                setEntryRate(e.target.value)
-              }
+              onChange={(e) => setEntryRate(e.target.value)}
               disabled={entryLoading}
             />
 
             {/* ==================== ENTRY VALUE ==================== */}
 
-            {entryQuantity &&
-              entryRate &&
-              Number(entryQuantity) > 0 && (
+            {entryQuantity && entryRate && Number(entryQuantity) > 0 && (
+              <div className="bg-base-200 rounded-lg p-3 mt-4">
+                <div className="flex justify-between text-sm">
+                  <span>Entry Value</span>
 
-                <div className="bg-base-200 rounded-lg p-3 mt-4">
-
-                  <div className="flex justify-between text-sm">
-
-                    <span>
-                      Entry Value
-                    </span>
-
-                    <span className="font-semibold">
-                      {(
-                        Number(entryQuantity) *
-                        Number(entryRate)
-                      ).toFixed(2)}
-                    </span>
-
-                  </div>
-
+                  <span className="font-semibold">
+                    {formatINR(Number(entryQuantity) * Number(entryRate))}
+                  </span>
                 </div>
-              )}
+              </div>
+            )}
 
             {/* ==================== BUTTONS ==================== */}
 
             <div className="flex gap-3 mt-6">
-
               <button
                 className="btn btn-primary flex-1"
                 onClick={handleAddEntry}
                 disabled={entryLoading}
               >
-                {entryLoading
-                  ? "Adding..."
-                  : "Add Entry"}
+                {entryLoading ? "Adding..." : "Add Entry"}
               </button>
 
               <button
                 className="btn btn-outline flex-1"
-                onClick={() =>
-                  setShowEntryForm(false)
-                }
+                onClick={() => setShowEntryForm(false)}
                 disabled={entryLoading}
               >
                 Cancel
               </button>
-
             </div>
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import html2canvas from "html2canvas-pro";
 import jsPDF from "jspdf";
@@ -70,6 +70,54 @@ const getStateCode = (stateName) => {
     (s) => s.toLowerCase() === normalized,
   );
   return match ? STATE_GST_CODES[match] : "";
+};
+
+/* ---- Date helpers: the invoice date is shown / typed as dd/mm/yyyy ---- */
+
+// "2026-09-12" -> "12/09/2026"
+const isoToDisplay = (iso) => {
+  if (!iso) return "";
+  const [y, m, d] = String(iso).split("-");
+  return y && m && d ? `${d}/${m}/${y}` : "";
+};
+
+// "12/09/2026" -> "2026-09-12" (null if empty / not a real date)
+const displayToIso = (text) => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((text || "").trim());
+  if (!match) return null;
+  const [, dd, mm, yyyy] = match;
+  const date = new Date(`${yyyy}-${mm}-${dd}T00:00:00Z`);
+  const valid =
+    !Number.isNaN(date.getTime()) &&
+    date.getUTCDate() === Number(dd) &&
+    date.getUTCMonth() + 1 === Number(mm);
+  return valid ? `${yyyy}-${mm}-${dd}` : null;
+};
+
+// Auto-insert slashes while typing: "12092026" -> "12/09/2026"
+const formatDateTyping = (value) => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+};
+
+/* ---- Indian number format (lakh / crore commas) ---- */
+
+// Amounts: 1234567.5 -> "12,34,567.50"
+const fmt = (value) =>
+  (Number(value) || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+// Editable rate fields (shown formatted when not being edited):
+// "1234567.5" -> "12,34,567.5", non-numeric text is returned untouched
+const fmtInput = (value) => {
+  if (value === "" || value === null || value === undefined) return "";
+  const n = Number(value);
+  if (Number.isNaN(n)) return value;
+  return n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 };
 
 // NOTE: HSN codes + GST rates now come from the database (/hsn API).
@@ -154,23 +202,32 @@ const LabeledInput = ({
   unit,
   disabled = false,
   className = "",
-}) => (
-  <p className={`flex items-center justify-between gap-2 ${className}`}>
-    <span className="whitespace-nowrap">{label}</span>
-    <span className="flex items-center gap-1 flex-1 max-w-[112px]">
-      <input
-        type="text"
-        inputMode="decimal"
-        value={value}
-        onChange={onChange}
-        readOnly={disabled}
-        disabled={disabled}
-        className={`${disabled ? readOnlyInputClass : inputClass} text-right border-b border-dotted border-gray-400 print:border-0`}
-      />
-      {unit && <span className="text-gray-500">{unit}</span>}
-    </span>
-  </p>
-);
+  money = false,
+}) => {
+  // money fields show Indian-format commas when not being edited
+  const [focused, setFocused] = useState(false);
+  const shown = money && !focused ? fmtInput(value) : value;
+
+  return (
+    <p className={`flex items-center justify-between gap-2 ${className}`}>
+      <span className="whitespace-nowrap">{label}</span>
+      <span className="flex items-center gap-1 flex-1 max-w-[112px]">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={shown}
+          onChange={onChange}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          readOnly={disabled}
+          disabled={disabled}
+          className={`${disabled ? readOnlyInputClass : inputClass} text-right border-b border-dotted border-gray-400 print:border-0`}
+        />
+        {unit && <span className="text-gray-500">{unit}</span>}
+      </span>
+    </p>
+  );
+};
 
 const ROW_H = "h-[15px]";
 const HEADER_ROW_H = "h-[32px]";
@@ -181,20 +238,34 @@ const BreakdownLabel = ({ children }) => (
   </div>
 );
 
-const BreakdownInput = ({ value, onChange, unit, disabled = false }) => (
-  <div className={`${ROW_H} flex items-center justify-end gap-1`}>
-    <input
-      type="text"
-      inputMode="decimal"
-      value={value}
-      onChange={onChange}
-      readOnly={disabled}
-      disabled={disabled}
-      className={`${disabled ? readOnlyInputClass : inputClass} text-right w-[54px] border-b border-dotted border-gray-400 print:border-0`}
-    />
-    {unit && <span className="text-gray-500 text-[7px]">{unit}</span>}
-  </div>
-);
+const BreakdownInput = ({
+  value,
+  onChange,
+  unit,
+  disabled = false,
+  money = false,
+}) => {
+  // money fields show Indian-format commas when not being edited
+  const [focused, setFocused] = useState(false);
+  const shown = money && !focused ? fmtInput(value) : value;
+
+  return (
+    <div className={`${ROW_H} flex items-center justify-end gap-1`}>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={shown}
+        onChange={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        readOnly={disabled}
+        disabled={disabled}
+        className={`${disabled ? readOnlyInputClass : inputClass} text-right w-[54px] border-b border-dotted border-gray-400 print:border-0`}
+      />
+      {unit && <span className="text-gray-500 text-[7px]">{unit}</span>}
+    </div>
+  );
+};
 
 const BreakdownAmount = ({ value }) => (
   <div className={`${ROW_H} flex items-center justify-end`}>
@@ -242,6 +313,9 @@ const Invoice = () => {
 
   const [showBreakdown, setShowBreakdown] = useState(true);
 
+  // hidden native date picker (calendar button next to the dd/mm/yyyy field)
+  const datePickerRef = useRef(null);
+
   const applyOrderData = (orderData) => {
     setOrder(orderData);
     const inv = orderData.invoice?.[0] || {};
@@ -249,7 +323,7 @@ const Invoice = () => {
     setInvoiceNumber(inv.invoiceNumber ?? "");
     setModeOfTransport(inv.modeOfTransport || "");
     setInvoiceDate(
-      inv.invoiceDate ? String(inv.invoiceDate).split("T")[0] : "",
+      inv.invoiceDate ? isoToDisplay(String(inv.invoiceDate).split("T")[0]) : "",
     );
     setVechicleNumber(inv.vechicleNumber || "");
     setPlaceOfSupply(inv.placeOfSupply || "");
@@ -435,7 +509,19 @@ const Invoice = () => {
   const invoiceTotalRounded = Math.round(invoiceTotalRaw);
   const roundOff = invoiceTotalRounded - invoiceTotalRaw;
 
-  const handleUpdate = async () => {
+  // Already-completed flag (used by the ready-made "Mark Order Completed" button)
+  const completed = order.completed === true;
+
+  // Saves the invoice. With { complete: true } the same PATCH also marks the
+  // order completed, so the latest invoice values (gross weight etc.) are
+  // saved first and the backend deducts the ready-made stock in the same call.
+  const handleUpdate = async ({ complete = false } = {}) => {
+    const invoiceDateIso = displayToIso(invoiceDate);
+    if (invoiceDate && !invoiceDateIso) {
+      showMessage("Invoice date must be a valid dd/mm/yyyy", "error");
+      return;
+    }
+
     setSaving(true);
     try {
       const invoicePayload = {
@@ -461,7 +547,7 @@ const Invoice = () => {
         goldRate: Number(goldRate) || 0,
         hsnCode,
         quantity: Number(quantity) || 1,
-        invoiceDate: invoiceDate || null,
+        invoiceDate: invoiceDateIso,
         labGrownDiamondRate: Number(labGrownDiamondRate) || 0,
         naturalDiamondRate: Number(naturalDiamondRate) || 0,
         preciousStoneRate: Number(preciousStoneRate) || 0,
@@ -478,13 +564,16 @@ const Invoice = () => {
         {
           invoice: [invoicePayload],
           totalAmount: Math.round(taxableValue),
+          ...(complete ? { completed: true } : {}),
         },
         { withCredentials: true },
       );
 
       applyOrderData(res.data.order);
       showMessage(
-        res.data.message || "Invoice updated successfully",
+        complete
+          ? "Order marked as completed."
+          : res.data.message || "Invoice updated successfully",
         "success",
       );
     } catch (err) {
@@ -513,7 +602,7 @@ const Invoice = () => {
     let clone;
     try {
       clone = original.cloneNode(true);
-      clone.querySelectorAll(".no-print").forEach((el) => el.remove()); 
+      clone.querySelectorAll(".no-print").forEach((el) => el.remove());
       clone.querySelectorAll("input").forEach((input) => {
         const span = document.createElement("span");
         span.textContent = input.value;
@@ -686,12 +775,35 @@ const Invoice = () => {
                 Invoice Date
               </td>
               <td className="border border-black px-2 py-1">
-                <input
-                  type="date"
-                  value={invoiceDate}
-                  onChange={(e) => setInvoiceDate(e.target.value)}
-                  className={inputClass}
-                />
+                <span className="relative flex items-center gap-1">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd/mm/yyyy"
+                    maxLength={10}
+                    value={invoiceDate}
+                    onChange={(e) =>
+                      setInvoiceDate(formatDateTyping(e.target.value))
+                    }
+                    className={`${inputClass} flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => datePickerRef.current?.showPicker?.()}
+                    title="Pick a date"
+                    className="no-print shrink-0 text-[10px] leading-none px-1.5 py-1 border border-gray-400 rounded hover:bg-gray-100"
+                  >
+                    📅
+                  </button>
+                  <input
+                    ref={datePickerRef}
+                    type="date"
+                    tabIndex={-1}
+                    value={displayToIso(invoiceDate) || ""}
+                    onChange={(e) => setInvoiceDate(isoToDisplay(e.target.value))}
+                    className="no-print absolute w-0 h-0 opacity-0 pointer-events-none"
+                  />
+                </span>
               </td>
               <td className="border border-black font-semibold px-2 py-1">
                 Veh. No.
@@ -878,7 +990,7 @@ const Invoice = () => {
                 (carat)
               </th>
               <th className="border border-black px-1 py-1 w-[78px]">Rate</th>
-              <th className="border border-black px-1 py-1 w-[65px]">
+              <th className="border border-black px-1 py-1 w-[72px]">
                 Taxable value
               </th>
               <th className="border border-black px-1 py-1 w-[36px]">
@@ -886,7 +998,7 @@ const Invoice = () => {
                 <br />
                 Rate
               </th>
-              <th className="border border-black px-1 py-1 w-[40px]">
+              <th className="border border-black px-1 py-1 w-[52px]">
                 CGST
                 <br />
                 Amount
@@ -896,7 +1008,7 @@ const Invoice = () => {
                 <br />
                 Rate
               </th>
-              <th className="border border-black px-1 py-1 w-[40px]">
+              <th className="border border-black px-1 py-1 w-[52px]">
                 SGST
                 <br />
                 Amount
@@ -906,7 +1018,7 @@ const Invoice = () => {
                 <br />
                 Rate
               </th>
-              <th className="border border-black px-1 py-1 w-[40px]">
+              <th className="border border-black px-1 py-1 w-[52px]">
                 IGST
                 <br />
                 Amount
@@ -946,6 +1058,7 @@ const Invoice = () => {
                         <LabeledInput
                           label="Gold rate (99.5)"
                           unit=""
+                          money
                           value={goldRate}
                           onChange={(e) => setGoldRate(e.target.value)}
                         />
@@ -1059,32 +1172,36 @@ const Invoice = () => {
                   <div
                     className={`${HEADER_ROW_H} flex items-center justify-end px-1 w-full`}
                   >
-                    {taxableValue.toFixed(2)}
+                    {fmt(taxableValue)}
                   </div>
                   {showBreakdown && (
                     <>
                       <div className="flex gap-1.5">
                         <BreakdownAmount
-                          value={(goldRate * purityFactor).toFixed(2)}
+                          value={fmt(goldRate * purityFactor)}
                         />
                         <p className="text-gray-500">₹/g</p>
                       </div>
                       <BreakdownInput
+                        money
                         value={labGrownDiamondRate}
                         unit="₹/ct"
                         onChange={(e) => setLabGrownDiamondRate(e.target.value)}
                       />
                       <BreakdownInput
+                        money
                         value={naturalDiamondRate}
                         unit="₹/ct"
                         onChange={(e) => setNaturalDiamondRate(e.target.value)}
                       />
                       <BreakdownInput
+                        money
                         value={preciousStoneRate}
                         unit="₹/ct"
                         onChange={(e) => setPreciousStoneRate(e.target.value)}
                       />
                       <BreakdownInput
+                        money
                         value={semiPreciousStoneRate}
                         unit="₹/ct"
                         onChange={(e) =>
@@ -1092,11 +1209,13 @@ const Invoice = () => {
                         }
                       />
                       <BreakdownInput
+                        money
                         value={pearlRate}
                         unit="₹/ct"
                         onChange={(e) => setPearlRate(e.target.value)}
                       />
                       <BreakdownInput
+                        money
                         value={makingLabour}
                         unit="₹/g"
                         onChange={(e) => setMakingLabour(e.target.value)}
@@ -1111,21 +1230,21 @@ const Invoice = () => {
                   <div
                     className={`${HEADER_ROW_H} flex items-center justify-end px-1 w-full`}
                   >
-                    {taxableValue.toFixed(2)}
+                    {fmt(taxableValue)}
                   </div>
                   {showBreakdown && (
                     <>
-                      <BreakdownAmount value={goldValue.toFixed(2)} />
+                      <BreakdownAmount value={fmt(goldValue)} />
                       <BreakdownAmount
-                        value={labGrownDiamondValue.toFixed(2)}
+                        value={fmt(labGrownDiamondValue)}
                       />
-                      <BreakdownAmount value={naturalDiamondValue.toFixed(2)} />
-                      <BreakdownAmount value={preciousStoneValue.toFixed(2)} />
+                      <BreakdownAmount value={fmt(naturalDiamondValue)} />
+                      <BreakdownAmount value={fmt(preciousStoneValue)} />
                       <BreakdownAmount
-                        value={semiPreciousStoneValue.toFixed(2)}
+                        value={fmt(semiPreciousStoneValue)}
                       />
-                      <BreakdownAmount value={pearlValue.toFixed(2)} />
-                      <BreakdownAmount value={makingLabourValue.toFixed(2)} />
+                      <BreakdownAmount value={fmt(pearlValue)} />
+                      <BreakdownAmount value={fmt(makingLabourValue)} />
                     </>
                   )}
                 </div>
@@ -1144,7 +1263,7 @@ const Invoice = () => {
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
                 >
-                  {cgstAmount.toFixed(2)}
+                  {fmt(cgstAmount)}
                 </div>
               </td>
               {/* SGST Rate */}
@@ -1160,7 +1279,7 @@ const Invoice = () => {
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
                 >
-                  {sgstAmount.toFixed(2)}
+                  {fmt(sgstAmount)}
                 </div>
               </td>
               {/* IGST Rate */}
@@ -1176,7 +1295,7 @@ const Invoice = () => {
                 <div
                   className={`${HEADER_ROW_H} flex items-center justify-end`}
                 >
-                  {igstRate ? igstAmount.toFixed(2) : "-"}
+                  {igstRate ? fmt(igstAmount) : "-"}
                 </div>
               </td>
             </tr>
@@ -1184,19 +1303,19 @@ const Invoice = () => {
             <tr className="font-semibold">
               <td className="border border-black px-1 py-1" colSpan={8}></td>
               <td className="border border-black text-right px-1 py-1">
-                {taxableValue.toFixed(2)}
+                {fmt(taxableValue)}
               </td>
               <td className="border border-black px-1 py-1"></td>
               <td className="border border-black text-right px-1 py-1">
-                {cgstAmount.toFixed(2)}
+                {fmt(cgstAmount)}
               </td>
               <td className="border border-black px-1 py-1"></td>
               <td className="border border-black text-right px-1 py-1">
-                {sgstAmount.toFixed(2)}
+                {fmt(sgstAmount)}
               </td>
               <td className="border border-black px-1 py-1"></td>
               <td className="border border-black text-right px-1 py-1">
-                {igstRate ? igstAmount.toFixed(2) : "-"}
+                {igstRate ? fmt(igstAmount) : "-"}
               </td>
             </tr>
           </tbody>
@@ -1210,7 +1329,7 @@ const Invoice = () => {
                 Total
               </td>
               <td className="border border-black text-right px-2 py-1 w-1/4">
-                {invoiceTotalRaw.toFixed(2)}
+                {fmt(invoiceTotalRaw)}
               </td>
             </tr>
             <tr>
@@ -1218,7 +1337,7 @@ const Invoice = () => {
                 Round Off
               </td>
               <td className="border border-black text-right px-2 py-1">
-                {roundOff.toFixed(2)}
+                {fmt(roundOff)}
               </td>
             </tr>
             <tr>
@@ -1226,7 +1345,7 @@ const Invoice = () => {
                 Invoice Total
               </td>
               <td className="border border-black text-right font-bold px-2 py-1">
-                {invoiceTotalRounded.toFixed(2)}
+                {fmt(invoiceTotalRounded)}
               </td>
             </tr>
 
@@ -1331,12 +1450,27 @@ const Invoice = () => {
           {generatingPdf ? "Generating PDF..." : "Save as PDF"}
         </button>
         <button
-          onClick={handleUpdate}
+          onClick={() => handleUpdate()}
           disabled={saving || !hsnReady}
           className="btn btn-primary px-4 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition"
         >
           {saving ? "Saving..." : "Update Details"}
         </button>
+
+        {/* Ready-made orders have no labour bill step: save invoice + complete here */}
+        {order.readyMade && (
+          <button
+            onClick={() => handleUpdate({ complete: true })}
+            disabled={saving || !hsnReady || completed}
+            className="btn btn-success px-4 py-2 rounded-md text-white font-medium disabled:opacity-60 disabled:cursor-not-allowed transition"
+          >
+            {saving
+              ? "Saving..."
+              : completed
+                ? "Order Completed"
+                : "Mark Order Completed"}
+          </button>
+        )}
       </div>
     </div>
   );

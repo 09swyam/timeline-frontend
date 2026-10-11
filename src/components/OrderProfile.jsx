@@ -33,6 +33,12 @@ const OrderProfile = () => {
   const [goldColour, setGoldColour] = useState("");
   const [gemStoneType, setGemStoneType] = useState("");
   const [state, setState] = useState("");
+
+  // ---------- READY-MADE ----------
+  const [readyMade, setReadyMade] = useState(false);
+  const [stockInventoryId, setStockInventoryId] = useState("");
+  const [stockList, setStockList] = useState([]);
+
   const hsnList = useHsnList();
 
   const fetchKarigarData = async (karigarId) => {
@@ -56,6 +62,22 @@ const OrderProfile = () => {
       });
 
       setKarigarList(res.data.karigars);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  // Finished-goods inventory items only (Jewelry / Ornament), not raw material
+  const fetchStockItems = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/inventory`, {
+        withCredentials: true,
+      });
+      setStockList(
+        (res.data.inventoryItems || []).filter((i) =>
+          /jewelry|ornament/i.test(i.itemName),
+        ),
+      );
     } catch (err) {
       console.log(err);
     }
@@ -88,6 +110,8 @@ const OrderProfile = () => {
       setDescription(orderData.product?.description || "");
       setGoldColour(orderData.product?.goldColour || "");
       setGemStoneType(orderData.product?.gemStoneType || "");
+      setReadyMade(!!orderData.readyMade);
+      setStockInventoryId(orderData.stockInventoryId || "");
       setExpectedDeliveryDate(
         orderData.expectedDeliveryDate
           ? orderData.expectedDeliveryDate.split("T")[0]
@@ -104,6 +128,7 @@ const OrderProfile = () => {
         fetchKarigarData(orderData.assignedKarigar);
       }
       fetchKarigarList();
+      fetchStockItems();
     } catch (err) {
       console.log(err);
     }
@@ -148,6 +173,11 @@ const OrderProfile = () => {
   };
 
   const handleProductUpdate = async () => {
+    if (readyMade && !stockInventoryId) {
+      setProductMessage("Please select the stock item");
+      return;
+    }
+
     try {
       const res = await axios.patch(
         `${import.meta.env.VITE_API_URL}/order/${orderId}`,
@@ -163,6 +193,8 @@ const OrderProfile = () => {
             description,
             gemStoneType,
           },
+          readyMade,
+          stockInventoryId: readyMade ? stockInventoryId : null,
         },
         {
           withCredentials: true,
@@ -178,6 +210,8 @@ const OrderProfile = () => {
       setDescription(res.data.order.product.description);
       setGoldColour(res.data.order.product.goldColour);
       setGemStoneType(res.data.order.product.gemStoneType);
+      setReadyMade(!!res.data.order.readyMade);
+      setStockInventoryId(res.data.order.stockInventoryId || "");
       setTimeout(() => {
         setProductMessage("");
       }, 2500);
@@ -330,6 +364,12 @@ const OrderProfile = () => {
               <h1 className="text-3xl font-bold">{order.orderId}</h1>
               <div className="flex flex-wrap gap-3 mt-2 text-sm">
                 <div className="badge badge-outline">{order.orderSource}</div>
+                {order.readyMade && (
+                  <div className="badge badge-info">Ready-made</div>
+                )}
+                {order.completed && (
+                  <div className="badge badge-success">Completed</div>
+                )}
               </div>
               <p className="text-sm text-gray-500 mt-3">
                 Created :{" "}
@@ -525,6 +565,42 @@ const OrderProfile = () => {
                 <option value="Lab">Lab</option>
               </select>
             </div>
+
+            {/* READY-MADE CHECKBOX */}
+            <div className="col-span-1 md:col-span-2 xl:col-span-3">
+              <label className="label cursor-pointer justify-start gap-3">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-primary"
+                  checked={readyMade}
+                  onChange={(e) => {
+                    setReadyMade(e.target.checked);
+                    if (!e.target.checked) setStockInventoryId("");
+                  }}
+                />
+                <span className="font-medium">
+                  Ready-made item (sold from stock – don't deduct raw material)
+                </span>
+              </label>
+            </div>
+
+            {readyMade && (
+              <div>
+                <label className="label">Deduct From Stock Item *</label>
+                <select
+                  className="select select-bordered w-full"
+                  value={stockInventoryId}
+                  onChange={(e) => setStockInventoryId(e.target.value)}
+                >
+                  <option value="">Select</option>
+                  {stockList.map((i) => (
+                    <option key={i._id} value={i._id}>
+                      {i.itemName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 mt-6">
             {productMessage ? (
