@@ -6,6 +6,8 @@ import jsPDF from "jspdf";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+const MAX_IMAGES = 5;
+
 const emptyChitthi = {
   orderDate: "",
   deliveryDate: "",
@@ -141,6 +143,10 @@ const KarigarChitthi = () => {
 
   const [chitthi, setChitthi] = useState(emptyChitthi);
 
+  // Reference images
+  const [images, setImages] = useState([]);
+  const [uploading, setUploading] = useState(false);
+
   // Karigar name
   const [karigarName, setKarigarName] = useState("");
   const [karigarLoading, setKarigarLoading] = useState(false);
@@ -175,6 +181,8 @@ const KarigarChitthi = () => {
           size: data.size || "",
           length: data.length || "",
         });
+
+        setImages(data.chitthi?.images || []);
 
         if (data.chitthi) {
           setChitthi({
@@ -339,6 +347,68 @@ const KarigarChitthi = () => {
   };
 
   // -----------------------------------------------------
+  // Upload / Delete Images
+  // -----------------------------------------------------
+
+  const handleImageUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    if (images.length + files.length > MAX_IMAGES) {
+      setError(
+        `Maximum ${MAX_IMAGES} images allowed. ${
+          MAX_IMAGES - images.length
+        } aur add kar sakte ho.`
+      );
+      return;
+    }
+
+    setUploading(true);
+    setError("");
+
+    try {
+      const formData = new FormData();
+      files.forEach((f) => formData.append("images", f));
+
+      const res = await axios.post(
+        `${API_URL}/order/${orderId}/chitthi/images`,
+        formData,
+        { withCredentials: true }
+      );
+
+      setImages(res.data.images);
+    } catch (err) {
+      console.error("Upload images error:", err);
+      setError(
+        err.response?.data?.message || "Failed to upload images."
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleImageDelete = async (publicId) => {
+    if (!window.confirm("Sure you want to delete this image?")) return;
+
+    setError("");
+
+    try {
+      const res = await axios.delete(
+        `${API_URL}/order/${orderId}/chitthi/images`,
+        { params: { publicId }, withCredentials: true }
+      );
+
+      setImages(res.data.images);
+    } catch (err) {
+      console.error("Delete image error:", err);
+      setError(
+        err.response?.data?.message || "Failed to delete image."
+      );
+    }
+  };
+
+  // -----------------------------------------------------
   // Print
   // -----------------------------------------------------
 
@@ -419,7 +489,7 @@ const KarigarChitthi = () => {
 
       pdf.save(
         `Karigar-Chitthi-${
-          orderInfo.orderId || orderId
+          orderInfo.invoice?.invoiceNumber
         }.pdf`
       );
     } catch (err) {
@@ -529,6 +599,8 @@ const KarigarChitthi = () => {
           border-black
           box-border
           overflow-hidden
+          flex
+          flex-col
         "
       >
         {/* -------------------------------------------------
@@ -688,7 +760,7 @@ const KarigarChitthi = () => {
         />
 
         {/* -------------------------------------------------
-            Pearl
+            Gem Stone / Pearl
         -------------------------------------------------- */}
 
         <PairRow
@@ -749,17 +821,77 @@ const KarigarChitthi = () => {
         </div>
 
         {/* -------------------------------------------------
-            Extra Empty Space
-            A4 page ko clean rakhne ke liye
+            Reference Images (blank space me)
         -------------------------------------------------- */}
 
-        <div className="flex-1"></div>
+        <div className="flex-1 min-h-0 border-t border-black px-3 py-2 overflow-hidden">
+          {/* Ye controls print aur PDF me nahi aayenge */}
+          <div
+            className="flex justify-between items-center mb-2 print:hidden"
+            data-html2canvas-ignore="true"
+          >
+            <h3 className="font-semibold text-[11px]">
+              Reference Images ({images.length}/{MAX_IMAGES})
+            </h3>
+
+            {images.length < MAX_IMAGES && (
+              <label
+                className={`btn btn-xs btn-outline ${
+                  uploading ? "btn-disabled" : ""
+                }`}
+              >
+                {uploading ? "Uploading..." : "Add Images"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  disabled={uploading}
+                  onChange={handleImageUpload}
+                />
+              </label>
+            )}
+          </div>
+
+          {images.length === 0 && (
+            <p
+              className="text-[11px] text-gray-400 print:hidden"
+              data-html2canvas-ignore="true"
+            >
+              Please add reference images.
+            </p>
+          )}
+
+          <div className="grid grid-cols-3 gap-2">
+            {images.map((img) => (
+              <div
+                key={img.publicId}
+                className="relative h-[50mm] border border-gray-400 flex items-center justify-center overflow-hidden"
+              >
+                <img
+                  src={img.url}
+                  alt="chitthi"
+                  crossOrigin="anonymous"
+                  className="max-w-full max-h-full object-contain"
+                />
+
+                <button
+                  className="btn btn-xs btn-error absolute top-1 right-1 print:hidden"
+                  data-html2canvas-ignore="true"
+                  onClick={() => handleImageDelete(img.publicId)}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* -------------------------------------------------
             Signature Section
         -------------------------------------------------- */}
 
-        <div className="grid grid-cols-2 gap-10 px-6 mt-[180mm] pb-8 text-[11px]">
+        <div className="grid grid-cols-2 gap-10 px-6 pt-4 pb-8 text-[11px]">
           <div>
             <div className="border-t border-black pt-2 text-center">
               Karigar Signature
