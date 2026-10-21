@@ -130,6 +130,8 @@ const KarigarChitthi = () => {
 
   // Separate loading state for PDF
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  // Separate loading state for Image
+  const [generatingImage, setGeneratingImage] = useState(false);
 
   const [orderInfo, setOrderInfo] = useState({
     orderId: "",
@@ -416,6 +418,9 @@ const KarigarChitthi = () => {
     window.print();
   };
 
+  // File name used for both PDF and image downloads
+  const fileBaseName = `Karigar-Chitthi-${orderInfo.orderId || orderId}`;
+
   // -----------------------------------------------------
   // Download PDF
   // -----------------------------------------------------
@@ -487,11 +492,7 @@ const KarigarChitthi = () => {
         imgHeight
       );
 
-      pdf.save(
-        `Karigar-Chitthi-${
-          orderInfo.invoice?.invoiceNumber
-        }.pdf`
-      );
+      pdf.save(`${fileBaseName}.pdf`);
     } catch (err) {
       console.error(
         "PDF generation error:",
@@ -501,6 +502,52 @@ const KarigarChitthi = () => {
       setError("Could not generate PDF.");
     } finally {
       setGeneratingPdf(false);
+    }
+  };
+
+  // -----------------------------------------------------
+  // Download Image (PNG)
+  // -----------------------------------------------------
+
+  const handleDownloadImage = async () => {
+    const element = document.getElementById(
+      "chitthi-print-area"
+    );
+
+    if (!element) return;
+
+    setGeneratingImage(true);
+
+    try {
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+      });
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setError("Could not generate image.");
+          setGeneratingImage(false);
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${fileBaseName}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        setGeneratingImage(false);
+      }, "image/png");
+    } catch (err) {
+      console.error("Image generation error:", err);
+
+      setError("Could not generate image.");
+      setGeneratingImage(false);
     }
   };
 
@@ -569,6 +616,16 @@ const KarigarChitthi = () => {
             {generatingPdf
               ? "Generating PDF..."
               : "Save as PDF"}
+          </button>
+
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={handleDownloadImage}
+            disabled={generatingImage}
+          >
+            {generatingImage
+              ? "Generating Image..."
+              : "Save as Image"}
           </button>
         </div>
       </div>

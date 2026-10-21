@@ -1,31 +1,36 @@
-import { Link } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { removeUser } from "../utils/userSlice";
 import NotificationBar from "./NotificationBar";
+import nhyamahLogo from "../utils/nyamah-logo.png";
 
 const Header = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const user = useSelector((store) => store.user);
+  const role = user?.role;
 
   const handleLogout = async () => {
-    try{
+    try {
       await axios.post(
         `${import.meta.env.VITE_API_URL}/logout`,
-        {
-        },
+        {},
         { withCredentials: true },
       );
       dispatch(removeUser());
-      navigate('/');
-    }catch(err){
+      navigate("/");
+    } catch (err) {
       console.log(err.response);
     }
-  }
+  };
 
   const closeDrawer = () => {
     document.getElementById("my-drawer").checked = false;
+  };
+
+  const closeDropdown = () => {
+    document.activeElement?.blur();
   };
 
   return (
@@ -70,13 +75,11 @@ const Header = () => {
                   Dashboard
                 </Link>
               </li>
-
               <li>
                 <Link to="/orders" onClick={closeDrawer}>
                   Orders
                 </Link>
               </li>
-
               <li>
                 <Link to="/karigar" onClick={closeDrawer}>
                   Karigars
@@ -98,10 +101,14 @@ const Header = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/customer-stats">Customer Stats</Link>
+                <Link to="/customer-stats" onClick={closeDrawer}>
+                  Customer Stats
+                </Link>
               </li>
               <li>
-                <Link to="/karigar-stats">Karigar Stats</Link>
+                <Link to="/karigar-stats" onClick={closeDrawer}>
+                  Karigar Stats
+                </Link>
               </li>
             </ul>
           </div>
@@ -127,11 +134,8 @@ const Header = () => {
             role="button"
             className="btn btn-ghost btn-circle avatar"
           >
-            <div className="w-10 md:w-12 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-              <img
-                src="https://img.daisyui.com/images/stock/photo-1534528741775-53994a69daeb.webp"
-                alt="Profile"
-              />
+            <div className="w-12 md:w-12 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+              <img src={nhyamahLogo} alt="Profile" />
             </div>
           </div>
 
@@ -140,12 +144,19 @@ const Header = () => {
             className="menu menu-sm dropdown-content mt-3 w-52 rounded-box bg-base-100 p-2 shadow-xl border border-base-300 z-[999]"
           >
             <li>
-              <Link to="/profile">
+              <Link to="/profile" onClick={closeDropdown}>
                 PROFILE
               </Link>
             </li>
+            {role === "Admin" && (
+              <li>
+                <Link to="/add-user" onClick={closeDropdown}>
+                  ADD USER
+                </Link>
+              </li>
+            )}
             <li>
-              <Link to="/password">
+              <Link to="/password" onClick={closeDropdown}>
                 CHANGE PASSWORD
               </Link>
             </li>

@@ -556,6 +556,9 @@ const LabourBillAndMemo = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  // Separate flag for "Mark Order Completed" so it doesn't interfere with
+  // the PDF button's loading state.
+  const [completing, setCompleting] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
 
@@ -733,6 +736,28 @@ const LabourBillAndMemo = () => {
     }
   };
 
+  const handleCompleteOrder = async () => {
+    try {
+      setCompleting(true);
+
+      const res = await axios.patch(
+        `${import.meta.env.VITE_API_URL}/order/${orderId}`,
+        { completed: true },
+        { withCredentials: true },
+      );
+      setOrder(res.data.order);
+      showMessage("Order marked as completed.", "success");
+    } catch (err) {
+      console.log(err);
+      showMessage(
+        err.response?.data?.message || "Something went wrong.",
+        "error",
+      );
+    } finally {
+      setCompleting(false);
+    }
+  };
+
   const halfStyle = {
     height: `${HALF_HEIGHT_MM}mm`,
     padding: `${HALF_PAD_TOP_MM}mm ${HALF_PAD_X_MM}mm ${HALF_PAD_BOTTOM_MM}mm`,
@@ -839,6 +864,17 @@ const LabourBillAndMemo = () => {
           className="btn btn-outline px-4 py-2 rounded-md border border-gray-400 font-medium hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition"
         >
           {generatingPdf ? "Generating PDF..." : "Save as PDF"}
+        </button>
+        <button
+          onClick={handleCompleteOrder}
+          disabled={completing || order.completed}
+          className="px-4 py-2 rounded-md bg-green-600 text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {completing
+            ? "Updating..."
+            : order.completed
+              ? "Order Completed"
+              : "Mark Order Completed"}
         </button>
       </div>
     </div>
